@@ -20,6 +20,18 @@ _pool = ThreadPoolExecutor(max_workers=NB_THREADS, thread_name_prefix="ocr")
 _semaphore: asyncio.Semaphore | None = None
 
 
+def _couper_telemetrie() -> None:
+    """onnxruntime peut envoyer des statistiques d'usage : on les coupe."""
+    try:
+        import onnxruntime
+        onnxruntime.disable_telemetry_events()
+    except Exception:
+        pass
+
+
+_couper_telemetrie()
+
+
 def _moteur():
     """Moteur propre au thread courant, créé au premier usage."""
     m = getattr(_local, "moteur", None)
