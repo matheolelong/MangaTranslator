@@ -154,10 +154,73 @@ async function ocrImage(src, page = "") {
   }
 }
 
+// ------------------------------------------------- jonction entre 2 images
+// Texte coupé entre deux images empilées (webtoon découpé) : on colle le bas de
+// l'image du haut et le haut de celle du bas, et on lit cette bande.
+
+const BANDE_RATIO = 0.6; // hauteur de chaque moitié de bande = 0,6 × largeur
+
+async function bitmapDe(src) {
+  const r = await fetchDelai(src, { credentials: "include", cache: "force-cache" }, 15000);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return createImageBitmap(await r.blob());
+}
+
+async function jonctionUneFois(srcHaut, srcBas) {
+  const reglages = await MT.reglages();
+  const [a, b] = await Promise.all([bitmapDe(srcHaut), bitmapDe(srcBas)]);
+  const W = a.width;
+  const hautH = a.height; // lus avant close(), qui remet les dimensions à 0
+  const basW = b.width;
+  const basH = b.height;
+  const echelle = W / b.width; // l'image du bas est mise à la largeur de celle du haut
+  const bande = Math.round(BANDE_RATIO * W);
+  const hA = Math.min(a.height, bande);
+  const hB = Math.min(Math.round(b.height * echelle), bande);
+  const toile = new OffscreenCanvas(W, hA + hB);
+  const ctx = toile.getContext("2d");
+  ctx.drawImage(a, 0, a.height - hA, W, hA, 0, 0, W, hA);
+  ctx.drawImage(b, 0, 0, b.width, hB / echelle, 0, hA, W, hB);
+  a.close();
+  b.close();
+  const form = new FormData();
+  form.append("image", await toile.convertToBlob({ type: "image/png" }), "jonction.png");
+  const res = await appelServeur(reglages, "/ocr", { method: "POST", body: form });
+  // On ne garde que les bulles qui traversent la ligne de coupe, en coordonnées de l'image du haut
+  const decalage = hautH - hA;
+  const blocs = (res.blocks || [])
+    .filter((bl) => bl.y < hA - 2 && bl.y + bl.h > hA + 2)
+    .map((bl) => ({ ...bl, y: bl.y + decalage }));
+  return { blocks: blocs, hautW: W, hautH, basW, basH };
+}
+
+async function jonction(srcHaut, srcBas) {
+  const cle = "ocr:jonction:" + (await sha1(srcHaut + "|" + srcBas));
+  const deja = (await chrome.storage.local.get(cle))[cle];
+  if (deja) return { ...deja.r, cache: true };
+  if (enCours.has(cle)) return enCours.get(cle);
+  const promesse = avecPlace(() => jonctionUneFois(srcHaut, srcBas)).then(async (res) => {
+    await chrome.storage.local.set({ [cle]: { r: res, t: Date.now() } });
+    return res;
+  });
+  enCours.set(cle, promesse);
+  try {
+    return await promesse;
+  } finally {
+    enCours.delete(cle);
+  }
+}
+
 // Pour tester depuis la console du service worker : await ocrImage("https://…/image.jpg")
 self.ocrImage = ocrImage;
 
 chrome.runtime.onMessage.addListener((msg, envoyeur, repondre) => {
+  if (msg?.type === "jonction" && typeof msg.haut === "string" && typeof msg.bas === "string") {
+    jonction(msg.haut, msg.bas)
+      .then((res) => repondre({ ok: true, res }))
+      .catch((e) => repondre({ ok: false, erreur: e.message || String(e) }));
+    return true;
+  }
   if (msg?.type !== "ocr" || typeof msg.src !== "string") return false;
   const page = msg.page || envoyeur.tab?.url || "";
   ocrImage(msg.src, page)

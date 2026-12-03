@@ -1,1 +1,44 @@
-/* Styles du calque de traduction (étape 7). */
+/* Calque de MangaTranslator. Tout est remis à zéro (all: initial) pour que
+   le CSS du site ne nous touche pas, et pointer-events:none pour que les clics
+   passent à travers vers le lecteur. */
+.mt-calque {
+  all: initial !important;
+  position: absolute !important;
+  display: block !important;
+  pointer-events: none !important;
+  container-type: size !important;
+  overflow: hidden !important; /* une bulle à cheval sur 2 images : chaque calque montre sa moitié */
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  user-select: none !important;
+}
+.mt-calque.mt-cache { display: none !important; }
+
+.mt-bloc, .mt-mesure {
+  all: initial !important;
+  position: absolute !important;
+  box-sizing: border-box !important;
+  pointer-events: none !important;
+  padding: 0.12em 0.18em !important;
+  line-height: 1.12 !important;
+  text-align: center !important;
+  font-weight: 600 !important;
+  overflow-wrap: break-word !important;
+  hyphens: auto !important;
+  white-space: normal !important;
+}
+.mt-bloc {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0.45em !important;
+}
+
+/* Bloc caché servant à mesurer la taille de police (hors écran) */
+.mt-mesure {
+  display: block !important;
+  left: -100000px !important;
+  top: 0 !important;
+  visibility: hidden !important;
+}

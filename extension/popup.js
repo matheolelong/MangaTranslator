@@ -27,12 +27,16 @@ function majBoutonSite() {
 async function initSite() {
   const [onglet] = await chrome.tabs.query({ active: true, currentWindow: true });
   const url = onglet?.url || "";
-  if (!/^https?:/.test(url)) {
+  if (url.startsWith("file:")) {
+    domaineActuel = "fichiers-locaux"; // pour extension/test/page.html
+    $("site-nom").textContent = "Fichiers locaux (file://)";
+  } else if (/^https?:/.test(url)) {
+    domaineActuel = MT.domaine(url);
+    $("site-nom").textContent = domaineActuel;
+  } else {
     $("site-nom").textContent = "Page non prise en charge";
     return;
   }
-  domaineActuel = MT.domaine(url);
-  $("site-nom").textContent = domaineActuel;
   $("site-bouton").disabled = false;
   majBoutonSite();
   $("site-bouton").addEventListener("click", async () => {

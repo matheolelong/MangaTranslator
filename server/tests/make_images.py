@@ -92,9 +92,35 @@ def main():
     Image.open(DOSSIER / "bulle.png").filter(ImageFilter.GaussianBlur(0.8)).save(DOSSIER / "bulle.jpg", quality=80)
     attendu["bulle.jpg"] = attendu["bulle.png"]
 
+    # 6. Webtoon découpé en images de 1200 px (comme beaucoup de sites) :
+    #    la bulle « THIS PLACE LOOKS STRANGE » (y≈1185-1250) est coupée entre la 1re et la 2e image
+    web = Image.open(DOSSIER / "webtoon.png")
+    morceaux = []
+    for i, haut in enumerate(range(0, 8000, 1200)):
+        nom = f"webtoon-{i + 1}.png"
+        web.crop((0, haut, 800, min(haut + 1200, 8000))).save(DOSSIER / nom)
+        morceaux.append(nom)
+
     (DOSSIER / "attendu.json").write_text(json.dumps(attendu, indent=1, ensure_ascii=False))
     for nom in attendu:
         print(nom, Image.open(DOSSIER / nom).size)
+    page_de_test(["bulle.png", "majuscules.png"] + morceaux)
+
+
+def page_de_test(noms):
+    """Écrit extension/test/images.js : les images en data: URL (une page file:// ne
+    permet pas à l'extension de télécharger des fichiers image locaux)."""
+    import base64
+    sortie = Path(__file__).resolve().parents[2] / "extension" / "test" / "images.js"
+    sortie.parent.mkdir(exist_ok=True)
+    lignes = ["// Généré par server/tests/make_images.py : ne pas modifier à la main.", "window.IMAGES_TEST = {"]
+    for nom in noms:
+        type_mime = "image/jpeg" if nom.endswith(".jpg") else "image/png"
+        donnees = base64.b64encode((DOSSIER / nom).read_bytes()).decode()
+        lignes.append(f'  "{nom}": "data:{type_mime};base64,{donnees}",')
+    lignes.append("};")
+    sortie.write_text("\n".join(lignes) + "\n")
+    print("page de test :", sortie, f"{sortie.stat().st_size // 1024} Ko")
 
 
 if __name__ == "__main__":
