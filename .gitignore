@@ -1,0 +1,21 @@
+# Python
+server/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets
+.env
+server/.env
+
+# Cache OCR
+server/cache/
+*.sqlite
+*.sqlite3
+*.db
+
+# Modèles téléchargés
+*.onnx
+
+# Images générées par les tests
+server/tests/images/

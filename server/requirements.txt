@@ -1,0 +1,10 @@
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34
+rapidocr_onnxruntime==1.4.4
+onnxruntime==1.32.0
+pillow==13.0.0
+numpy==2.4.6
+wordninja==2.0.0
+httpx==0.29.0
+pytest==9.2.0
