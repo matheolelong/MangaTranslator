@@ -1,5 +1,6 @@
 """Serveur OCR de MangaTranslator (FastAPI)."""
 import asyncio
+import hashlib
 import hmac
 import logging
 import time
@@ -12,6 +13,8 @@ from fastapi.responses import JSONResponse
 import config
 import images
 import moteur
+import traitement
+from cache import CacheOCR
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("manga")
@@ -26,6 +29,9 @@ async def cycle_de_vie(app):
     log.info("%d moteurs OCR prêts en %.1f s", moteur.NB_THREADS, time.perf_counter() - debut)
     yield
 
+
+cache = CacheOCR(config.CACHE_DIR)
+_en_cours: dict[str, asyncio.Future] = {}  # même image demandée deux fois en même temps → 1 seul OCR
 
 app = FastAPI(title="MangaTranslator", version=config.VERSION, docs_url=None, redoc_url=None,
               openapi_url=None, lifespan=cycle_de_vie)
@@ -83,22 +89,58 @@ async def lire_image(request: Request) -> tuple[bytes, str]:
     raise images.ErreurImage("Envoie l'image en multipart (champ « image ») ou un JSON {url, referer}", 415)
 
 
-@app.post("/ocr", dependencies=[Depends(verifier_token)])
-async def ocr(request: Request):
-    octets, origine = await lire_image(request)
-    img = images.decoder(octets)
+async def analyser(octets: bytes) -> dict:
+    """Décodage + OCR (par tranches si webtoon) + regroupement en bulles."""
+    boucle = asyncio.get_running_loop()
+    img = await boucle.run_in_executor(None, images.decoder, octets)
     largeur, hauteur = img.size
     if largeur < config.COTE_MIN or hauteur < config.COTE_MIN:
-        log.info("ocr %dx%d ignorée (trop petite)", largeur, hauteur)
         return {"width": largeur, "height": hauteur, "blocks": [], "skipped": True}
+    zones = traitement.tranches(largeur, hauteur)
+    if len(zones) == 1:
+        lignes = await moteur.executer(moteur.lignes_brutes, img)
+    else:
+        # Les tranches sont lues en parallèle par les différents moteurs
+        resultats = await asyncio.gather(*(
+            moteur.executer(moteur.lignes_brutes, img.crop((0, haut, largeur, bas))) for haut, bas in zones
+        ))
+        lignes = traitement.fusionner_tranches(
+            [(haut, bas, r) for (haut, bas), r in zip(zones, resultats)], hauteur)
+    blocs = await boucle.run_in_executor(None, traitement.finaliser, img, lignes)
+    return {"width": largeur, "height": hauteur, "blocks": blocs, "slices": len(zones)}
+
+
+@app.post("/ocr", dependencies=[Depends(verifier_token)])
+async def ocr(request: Request):
     debut = time.perf_counter()
-    lignes = await moteur.executer(moteur.lignes_brutes, img)
-    duree = time.perf_counter() - debut
-    log.info("ocr %dx%d (%s, %d Ko) : %d blocs en %.2f s",
-             largeur, hauteur, origine, len(octets) // 1024, len(lignes), duree)
-    # Étape 2 : lignes brutes (le regroupement en bulles et les couleurs arrivent à l'étape 3)
-    blocs = [{**l, "bg": "#ffffff", "fg": "#000000"} for l in lignes]
-    return {"width": largeur, "height": hauteur, "blocks": blocs}
+    octets, origine = await lire_image(request)
+    sha1 = hashlib.sha1(octets).hexdigest()
+    resultat = cache.lire(sha1)
+    if resultat is not None:
+        log.info("ocr %dx%d : %d blocs (cache) en %.0f ms", resultat["width"], resultat["height"],
+                 len(resultat["blocks"]), (time.perf_counter() - debut) * 1000)
+        return resultat
+    if sha1 in _en_cours:
+        return await asyncio.shield(_en_cours[sha1])
+    futur = asyncio.get_running_loop().create_future()
+    _en_cours[sha1] = futur
+    try:
+        resultat = await analyser(octets)
+        if not resultat.get("skipped"):
+            cache.ecrire(sha1, resultat)
+        futur.set_result(resultat)
+    except BaseException as e:
+        futur.set_exception(e)
+        futur.exception()  # évite l'avertissement « exception never retrieved »
+        raise
+    finally:
+        del _en_cours[sha1]
+    if resultat.get("skipped"):
+        log.info("ocr %dx%d ignorée (trop petite)", resultat["width"], resultat["height"])
+    else:
+        log.info("ocr %dx%d (%s, %d Ko, %d tranche(s)) : %d blocs en %.2f s", resultat["width"], resultat["height"],
+                 origine, len(octets) // 1024, resultat["slices"], len(resultat["blocks"]), time.perf_counter() - debut)
+    return resultat
 
 
 @app.post("/translate", dependencies=[Depends(verifier_token)])

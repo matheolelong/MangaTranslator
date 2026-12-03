@@ -1,0 +1,87 @@
+"""Tests de bout en bout de l'API avec le vrai OCR sur les images générées."""
+import json
+import time
+
+
+def ocr(client, images, nom):
+    with open(images / nom, "rb") as f:
+        r = client.post("/ocr", files={"image": (nom, f, "image/png")})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_health_sans_token(client):
+    r = client.get("/health", headers={"Authorization": ""})
+    assert r.status_code == 200 and r.json()["ok"] is True
+
+
+def test_token_obligatoire(client, images):
+    with open(images / "bulle.png", "rb") as f:
+        r = client.post("/ocr", files={"image": f}, headers={"Authorization": "Bearer faux"})
+    assert r.status_code == 401
+
+
+def test_bulle_un_bloc(client, images):
+    d = ocr(client, images, "bulle.png")
+    assert (d["width"], d["height"]) == (900, 1300)
+    assert len(d["blocks"]) == 1
+    b = d["blocks"][0]
+    assert b["text"] == "I CAN'T BELIEVE YOU CAME ALL THIS WAY ALONE."
+    assert (b["bg"], b["fg"]) == ("#ffffff", "#000000")
+    attendu = json.loads((images / "attendu.json").read_text())["bulle.png"]["bulles"][0]
+    assert abs(b["x"] - attendu["x"]) < 25 and abs(b["y"] - attendu["y"]) < 25
+    assert abs(b["w"] - attendu["w"]) < 40 and abs(b["h"] - attendu["h"]) < 40
+
+
+def test_mots_colles_et_bulle_noire(client, images):
+    d = ocr(client, images, "majuscules.png")
+    textes = [b["text"] for b in d["blocks"]]
+    assert textes == ["DO YOU REALLY THINK YOU'RE SAFE HERE?", "WHAT ARE YOU LOOKING AT?"]
+    assert d["blocks"][1]["fg"] == "#ffffff"  # bulle noire → texte blanc
+
+
+def test_webtoon_sans_doublon(client, images):
+    d = ocr(client, images, "webtoon.png")
+    attendu = json.loads((images / "attendu.json").read_text())["webtoon.png"]["bulles"]
+    assert d["slices"] == 7
+    assert len(d["blocks"]) == len(attendu) == 8
+    for b, a in zip(d["blocks"], attendu):
+        assert abs(b["y"] - a["y"]) < 30, (b, a)  # chaque bulle trouvée une seule fois, au bon endroit
+    tous_les_mots = " ".join(b["text"] for b in d["blocks"]).split()
+    for mot in ["PLACE", "STAY", "SOMETHING...", "TOMORROW."]:
+        assert tous_les_mots.count(mot) == 1
+
+
+def test_petite_image_ignoree(client, images):
+    d = ocr(client, images, "petite.png")
+    assert d["blocks"] == [] and d["skipped"] is True
+
+
+def test_cache_moins_de_50_ms(client, images):
+    ocr(client, images, "bulle.jpg")  # 1er appel : OCR
+    debut = time.perf_counter()
+    d = ocr(client, images, "bulle.jpg")
+    duree = (time.perf_counter() - debut) * 1000
+    assert duree < 50, f"{duree:.0f} ms"
+    assert len(d["blocks"]) == 1
+
+
+def test_cache_disque(client, images):
+    import main
+    ocr(client, images, "bulle.png")
+    main.cache._memoire.clear()  # simule un redémarrage : seul SQLite reste
+    debut = time.perf_counter()
+    ocr(client, images, "bulle.png")
+    assert (time.perf_counter() - debut) * 1000 < 50
+
+
+def test_url_privee_refusee(client):
+    for url in ["http://127.0.0.1:8790/health", "http://192.168.1.1/a.png", "http://[::1]/a.png",
+                "http://169.254.169.254/latest/meta-data", "file:///etc/passwd", "ftp://exemple.com/a.png"]:
+        r = client.post("/ocr", json={"url": url, "referer": "https://exemple.com/"})
+        assert r.status_code in (400, 403), (url, r.status_code)
+
+
+def test_pas_une_image(client):
+    r = client.post("/ocr", files={"image": ("a.txt", b"bonjour", "text/plain")})
+    assert r.status_code == 415
