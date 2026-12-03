@@ -62,3 +62,34 @@
 }
 .mt-bouton:disabled { background: #475569 !important; cursor: progress !important; }
 .mt-bouton.mt-avis { background: #b45309 !important; bottom: 70px !important; }
+
+/* Pastille d'état dans le coin haut droit de chaque image */
+.mt-pastille {
+  all: initial !important;
+  position: absolute !important;
+  top: 6px !important;
+  right: 6px !important;
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  border: 2px solid #fff !important;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.6) !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
+  display: block !important;
+}
+.mt-pastille[data-statut="attente"] { background: #9ca3af !important; }
+.mt-pastille[data-statut="en-cours"],
+.mt-pastille[data-statut="traduction"] {
+  background: #3b82f6 !important;
+  animation: mt-clignote 1s ease-in-out infinite alternate !important;
+}
+.mt-pastille[data-statut="erreur"] {
+  background: #dc2626 !important;
+  width: 16px !important;
+  height: 16px !important;
+  pointer-events: auto !important; /* survol = message d'erreur, clic = réessayer */
+  cursor: pointer !important;
+}
+.mt-pastille[data-statut="fini"] { display: none !important; }
+@keyframes mt-clignote { from { opacity: 1; } to { opacity: 0.35; } }

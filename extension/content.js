@@ -9,7 +9,7 @@
   let actif = false;
   let reglages = null;
   let visible = true;
-  const etats = new Map(); // img → { src, statut, calque, resultat }
+  const etats = new Map(); // img → { src, statut, calque, pastille, morceaux, … }
   const file = new Set();  // images en attente
   let enCours = 0;
   let observateurMutations = null;
@@ -115,13 +115,63 @@
     const src = img.currentSrc || img.src;
     if (etat && etat.src === src) return; // déjà vue avec cette image
     if (!src || !eligible(img)) return;   // pas encore chargée ou trop petite : on attendra « load »
-    if (etat) {                           // currentSrc a changé : on recommence
-      etat.calque?.remove();
-      observateurTaille.unobserve(img);
-    }
-    etats.set(img, { src, statut: "attente", calque: null, resultat: null });
+    if (etat) oublier(img);               // currentSrc a changé : on recommence
+    const nouvel = { src, statut: "", calque: null };
+    etats.set(img, nouvel);
+    changerStatut(img, nouvel, "attente");
     file.add(img);
     pomper();
+  }
+
+  function oublier(img) {
+    etats.get(img)?.calque?.remove();
+    etats.delete(img);
+    file.delete(img);
+    observateurTaille.unobserve(img);
+  }
+
+  // ------------------------------------------------------ pastilles d'état
+
+  const TITRES = {
+    attente: "MangaTranslator : en attente",
+    "en-cours": "MangaTranslator : lecture du texte…",
+    traduction: "MangaTranslator : traduction…",
+  };
+
+  // Calque posé sur l'image dès sa détection : il porte la pastille, puis les bulles traduites
+  function calqueDe(img, etat) {
+    if (etat.calque) return etat.calque;
+    const calque = document.createElement("div");
+    calque.className = "mt-calque" + (visible ? "" : " mt-cache");
+    calque.setAttribute("aria-hidden", "true");
+    const pastille = document.createElement("div");
+    pastille.className = "mt-pastille";
+    // Seule une pastille rouge est cliquable (voir content.css) : un clic relance l'image
+    pastille.addEventListener("click", (e) => {
+      if (etats.get(img) !== etat || etat.statut !== "erreur") return;
+      e.preventDefault();
+      e.stopPropagation();
+      oublier(img);
+      examiner(img);
+    });
+    calque.append(pastille);
+    etat.calque = calque;
+    etat.pastille = pastille;
+    etat.position = null;
+    img.after(calque); // même parent : le calque défile avec l'image
+    placer(img);
+    observateurTaille.observe(img);
+    return calque;
+  }
+
+  function changerStatut(img, etat, statut, erreur = "") {
+    etat.statut = statut;
+    etat.erreur = erreur;
+    calqueDe(img, etat);
+    etat.pastille.dataset.statut = statut;
+    etat.pastille.title = statut === "erreur"
+      ? `MangaTranslator : ${erreur}\nCliquer pour réessayer`
+      : TITRES[statut] || "";
   }
 
   // --------------------------------------------- file de priorité (écran d'abord)
@@ -180,7 +230,7 @@
   async function traiter(img) {
     const etat = etats.get(img);
     if (!etat) return;
-    etat.statut = "en-cours";
+    changerStatut(img, etat, "en-cours");
     try {
       const src = await srcEnvoyable(etat.src);
       etat.srcEnvoye = src;
@@ -189,13 +239,13 @@
       if (!rep?.ok) throw new Error(rep?.erreur || "pas de réponse du service worker");
       etat.W = rep.res.width;
       etat.H = rep.res.height;
-      etat.statut = "traduction";
+      changerStatut(img, etat, "traduction");
       // Pas attendu : la traduction (qui peut attendre un clic sur le bouton d'activation)
       // ne doit pas bloquer l'OCR des images suivantes
       afficherTraduction(img, etat, rep.res.blocks);
     } catch (e) {
-      etat.statut = "erreur";
-      etat.erreur = e.message;
+      if (etats.get(img) !== etat) return;
+      changerStatut(img, etat, "erreur", e.message);
       console.warn("[MangaTranslator] erreur sur", etat.src.slice(0, 120), ":", e.message);
     }
   }
@@ -204,7 +254,7 @@
     const textes = await traduire(blocks.map((b) => b.text));
     if (etats.get(img) !== etat) return; // image changée ou extension désactivée entre-temps
     etat.morceaux = blocks.map((b, i) => morceau(b, textes[i], etat.W, etat.H)).filter(Boolean);
-    etat.statut = "fini";
+    changerStatut(img, etat, "fini");
     rendre(img);
     chercherToutesJonctions();
   }
@@ -400,9 +450,8 @@
     const propres = etat.morceaux.filter((m) => !exclusions.some((z) => recouvrement(m.brut, z) > 0.3));
     const tous = [...propres, ...(etat.morceauxJonction || [])];
 
-    const calque = document.createElement("div");
-    calque.className = "mt-calque" + (visible ? "" : " mt-cache");
-    calque.setAttribute("aria-hidden", "true");
+    const calque = calqueDe(img, etat);
+    for (const ancien of calque.querySelectorAll(".mt-bloc")) ancien.remove();
     for (const m of tous) {
       const div = document.createElement("div");
       div.className = "mt-bloc";
@@ -419,12 +468,17 @@
       s.setProperty("color", m.fg, "important");
       calque.append(div);
     }
-    etat.calque?.remove();
-    etat.calque = calque;
-    etat.position = null;
-    img.after(calque); // même parent : le calque défile avec l'image
-    placer(img);
-    observateurTaille.observe(img);
+  }
+
+  // Nouvelle police choisie dans le popup : on recalcule les tailles et on réaffiche
+  function changerPolice() {
+    const tous = [];
+    for (const e of etats.values()) {
+      if (e.statut === "fini") tous.push(...e.morceaux, ...(e.morceauxJonction || []));
+    }
+    for (const m of tous) if (!m.jumeau) m.cqw = (taillePolice(m.texte, m.w, m.h) / m.W) * 100;
+    for (const m of tous) if (m.jumeau) m.cqw = m.jumeau.cqw; // les 2 moitiés d'une bulle coupée
+    for (const img of etats.keys()) rendre(img);
   }
 
   // ------------------------------------------- texte coupé entre deux images
@@ -481,7 +535,7 @@
       return;
     }
     faites.set(cle, "faite");
-    console.info(`[MangaTranslator] jonction ${nomImage(haut)} / ${nomImage(bas)} : ${rep.res.blocks.length} bulle(s) coupée(s)`);
+    LOG(`jonction ${nomImage(haut)} / ${nomImage(bas)} : ${rep.res.blocks.length} bulle(s) coupée(s)`);
     if (etats.get(haut) !== eH || etats.get(bas) !== eB || !rep.res.blocks.length) return;
     const { blocks, hautW, hautH, basW, basH } = rep.res;
     const echelle = hautW / basW;
@@ -492,7 +546,7 @@
       if (!m) return;
       // La même bulle vue depuis l'image du bas (y négatif : elle dépasse au-dessus)
       const conv = (r) => ({ x: r.x / echelle, y: (r.y - hautH) / echelle, w: r.w / echelle, h: r.h / echelle });
-      const mBas = { ...m, ...conv(m), W: basW, H: basH };
+      const mBas = { ...m, ...conv(m), W: basW, H: basH, jumeau: m };
       (eH.morceauxJonction ||= []).push(m);
       (eB.morceauxJonction ||= []).push(mBas);
       (eH.exclusions ||= []).push(b);
@@ -555,7 +609,10 @@
   chrome.storage.onChanged.addListener((changements, zone) => {
     if (zone !== "local") return;
     if (changements.sites) verifierActivation();
-    if (changements.police && reglages) reglages.police = changements.police.newValue;
+    if (changements.police && reglages) {
+      reglages.police = changements.police.newValue;
+      if (actif) changerPolice();
+    }
     if (changements.moteur && reglages) reglages.moteur = changements.moteur.newValue;
   });
 

@@ -45,7 +45,9 @@ async function initSite() {
       : [...reglages.sites, domaineActuel];
     await sauver("sites", sites);
     majBoutonSite();
-    $("site-info").textContent = "Recharge la page pour appliquer.";
+    $("site-info").textContent = reglages.sites.includes(domaineActuel)
+      ? "Activé : la traduction démarre sur les onglets ouverts."
+      : "Désactivé : les traductions sont retirées des onglets ouverts.";
   });
 }
 
@@ -69,7 +71,10 @@ function initChamps() {
     sauver("serveur", url);
   });
   $("token").addEventListener("change", () => sauver("token", $("token").value.trim()));
-  $("moteur").addEventListener("change", () => sauver("moteur", $("moteur").value));
+  $("moteur").addEventListener("change", () => {
+    sauver("moteur", $("moteur").value);
+    $("moteur-info").textContent = "S'applique aux prochaines images (recharge la page pour tout retraduire).";
+  });
   $("police").addEventListener("change", () => sauver("police", $("police").value));
   $("token-voir").addEventListener("click", () => {
     $("token").type = $("token").type === "password" ? "text" : "password";
