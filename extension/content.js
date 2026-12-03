@@ -185,7 +185,7 @@
       etat.morceaux = blocks.map((b, i) => morceau(b, textes[i], W, H)).filter(Boolean);
       etat.statut = "fini";
       rendre(img);
-      chercherJonctions(img);
+      chercherToutesJonctions();
     } catch (e) {
       etat.statut = "erreur";
       etat.erreur = e.message;
@@ -285,30 +285,42 @@
 
   // ------------------------------------------- texte coupé entre deux images
 
-  // b est-elle collée juste sous a (même largeur, même position horizontale) ?
-  function collees(a, b) {
-    const ra = a.getBoundingClientRect();
-    const rb = b.getBoundingClientRect();
-    return Math.abs(ra.left - rb.left) <= 3 && Math.abs(ra.width - rb.width) <= 3
-      && Math.abs(rb.top - ra.bottom) <= 3;
+  // Images terminées collées l'une sous l'autre (même largeur, même position horizontale) :
+  // on les trie par position verticale et on compare chaque image à la suivante.
+  function chercherToutesJonctions() {
+    const finies = [];
+    for (const [img, etat] of etats) {
+      if (etat.statut !== "fini" || !img.isConnected) continue;
+      const r = img.getBoundingClientRect();
+      if (r.height > 0) finies.push({ img, r });
+    }
+    finies.sort((a, b) => a.r.top - b.r.top);
+    for (let i = 0; i < finies.length; i++) {
+      const a = finies[i];
+      for (let j = i + 1; j < finies.length && finies[j].r.top <= a.r.bottom + 3; j++) {
+        const b = finies[j];
+        if (Math.abs(a.r.left - b.r.left) <= 3 && Math.abs(a.r.width - b.r.width) <= 3
+          && Math.abs(b.r.top - a.r.bottom) <= 3) {
+          lireJonction(a.img, b.img);
+        }
+      }
+    }
   }
 
-  const jonctionsFaites = new Set();
+  const jonctionsFaites = new Map(); // clé → "en-cours" | "faite" | nombre d'échecs
 
-  function chercherJonctions(img) {
-    for (const [autre, etatAutre] of etats) {
-      if (autre === img || etatAutre.statut !== "fini") continue;
-      if (collees(img, autre)) lireJonction(img, autre);
-      else if (collees(autre, img)) lireJonction(autre, img);
-    }
+  function nomImage(img) {
+    const i = [...document.images].indexOf(img);
+    return `image n°${i + 1}${img.alt ? ` (${img.alt})` : ""}`;
   }
 
   async function lireJonction(haut, bas) {
     const eH = etats.get(haut);
     const eB = etats.get(bas);
     const cle = eH.src + "|" + eB.src;
-    if (jonctionsFaites.has(cle)) return;
-    jonctionsFaites.add(cle);
+    const deja = jonctionsFaites.get(cle);
+    if (deja === "en-cours" || deja === "faite" || deja >= 2) return;
+    jonctionsFaites.set(cle, "en-cours");
     let rep;
     try {
       rep = await chrome.runtime.sendMessage({ type: "jonction", haut: eH.srcEnvoye, bas: eB.srcEnvoye });
@@ -316,9 +328,14 @@
       rep = { ok: false, erreur: e.message };
     }
     if (!rep?.ok) {
-      console.warn("[MangaTranslator] jonction illisible :", rep?.erreur);
+      const echecs = (typeof deja === "number" ? deja : 0) + 1;
+      jonctionsFaites.set(cle, echecs);
+      console.warn(`[MangaTranslator] jonction ${nomImage(haut)} / ${nomImage(bas)} illisible (essai ${echecs}/2) :`, rep?.erreur);
+      if (echecs < 2) setTimeout(chercherToutesJonctions, 3000);
       return;
     }
+    jonctionsFaites.set(cle, "faite");
+    console.info(`[MangaTranslator] jonction ${nomImage(haut)} / ${nomImage(bas)} : ${rep.res.blocks.length} bulle(s) coupée(s)`);
     if (etats.get(haut) !== eH || etats.get(bas) !== eB || !rep.res.blocks.length) return;
     const { blocks, hautW, hautH, basW, basH } = rep.res;
     const echelle = hautW / basW;
@@ -376,6 +393,8 @@
     for (const img of etats.keys()) placer(img);
     // Des images trop petites ou cachées ont pu devenir visibles
     for (const img of document.images) if (!etats.has(img)) examiner(img);
+    // La mise en page a pu coller deux images l'une sous l'autre
+    chercherToutesJonctions();
   }
 
   // ------------------------------------------------------------- messages
