@@ -30,5 +30,20 @@ var MT = (() => {
     }
   }
 
-  return { DEFAUTS, POLICES, reglages, nettoyerUrl, domaine };
+  // Empreinte courte d'un texte (cyrb53), pour les clés du cache des traductions.
+  // Pas cryptographique : le texte source est aussi stocké et revérifié à la lecture.
+  function empreinte(texte) {
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    for (let i = 0; i < texte.length; i++) {
+      const c = texte.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761);
+      h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+  }
+
+  return { DEFAUTS, POLICES, reglages, nettoyerUrl, domaine, empreinte };
 })();

@@ -42,3 +42,23 @@
   top: 0 !important;
   visibility: hidden !important;
 }
+
+/* Bouton « Activer la traduction » et messages flottants : seuls éléments cliquables */
+.mt-bouton {
+  all: initial !important;
+  position: fixed !important;
+  right: 16px !important;
+  bottom: 16px !important;
+  z-index: 2147483647 !important;
+  max-width: 340px !important;
+  padding: 10px 14px !important;
+  border-radius: 8px !important;
+  background: #2563eb !important;
+  color: #fff !important;
+  font: 600 14px/1.35 system-ui, "Segoe UI", sans-serif !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+  cursor: pointer !important;
+  pointer-events: auto !important;
+}
+.mt-bouton:disabled { background: #475569 !important; cursor: progress !important; }
+.mt-bouton.mt-avis { background: #b45309 !important; bottom: 70px !important; }

@@ -20,7 +20,7 @@ id "$UTILISATEUR" >/dev/null 2>&1 || useradd --system --no-create-home --shell /
 echo "== 2. Copie du code dans $DEST"
 install -d -m 755 "$DEST" "$DEST/modeles"
 install -d -m 750 -o "$UTILISATEUR" -g "$UTILISATEUR" "$DEST/cache"
-for f in main.py config.py moteur.py images.py traitement.py cache.py telecharger_modeles.py requirements.txt; do
+for f in main.py config.py moteur.py images.py traitement.py cache.py deepl.py telecharger_modeles.py requirements.txt; do
   install -m 644 "$SRC/$f" "$DEST/$f"
 done
 

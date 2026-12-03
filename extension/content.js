@@ -52,6 +52,12 @@
     window.removeEventListener("resize", replacerTout);
     for (const etat of etats.values()) etat.calque?.remove();
     etats.clear();
+    // Un bouton d'activation encore affiché ne servirait plus : on le retire et on repartira de zéro
+    if (bouton) {
+      bouton.remove();
+      bouton = null;
+      traducteur = null;
+    }
     file.clear();
     // Les jonctions seront relues : sinon, à la réactivation, elles passeraient pour déjà faites
     jonctionsFaites = new Map();
@@ -67,7 +73,7 @@
   // Nos propres éléments (calques, mesureur) ne doivent pas relancer de travail
   function estANous(noeud) {
     const el = noeud instanceof Element ? noeud : noeud?.parentElement;
-    return !!el?.closest?.(".mt-calque, .mt-mesure");
+    return !!el?.closest?.(".mt-calque, .mt-mesure, .mt-bouton");
   }
 
   let replacementPrevu = false;
@@ -181,14 +187,12 @@
       const rep = await chrome.runtime.sendMessage({ type: "ocr", src, page: location.href });
       if (etats.get(img) !== etat) return; // image changée entre-temps
       if (!rep?.ok) throw new Error(rep?.erreur || "pas de réponse du service worker");
-      const { width: W, height: H, blocks } = rep.res;
-      etat.W = W;
-      etat.H = H;
-      const textes = await traduire(blocks.map((b) => b.text));
-      etat.morceaux = blocks.map((b, i) => morceau(b, textes[i], W, H)).filter(Boolean);
-      etat.statut = "fini";
-      rendre(img);
-      chercherToutesJonctions();
+      etat.W = rep.res.width;
+      etat.H = rep.res.height;
+      etat.statut = "traduction";
+      // Pas attendu : la traduction (qui peut attendre un clic sur le bouton d'activation)
+      // ne doit pas bloquer l'OCR des images suivantes
+      afficherTraduction(img, etat, rep.res.blocks);
     } catch (e) {
       etat.statut = "erreur";
       etat.erreur = e.message;
@@ -196,9 +200,146 @@
     }
   }
 
-  // Étape 7 : pas encore de traduction, on affiche le texte anglais lu
+  async function afficherTraduction(img, etat, blocks) {
+    const textes = await traduire(blocks.map((b) => b.text));
+    if (etats.get(img) !== etat) return; // image changée ou extension désactivée entre-temps
+    etat.morceaux = blocks.map((b, i) => morceau(b, textes[i], etat.W, etat.H)).filter(Boolean);
+    etat.statut = "fini";
+    rendre(img);
+    chercherToutesJonctions();
+  }
+
+  // ------------------------------------------------------------ traduction
+
+  // « I CAN'T BELIEVE IT. YOU CAME! » → « I can't believe it. You came! »
+  // (le traducteur comprend mal un texte tout en capitales)
+  function cassePhrase(texte) {
+    if (!/[A-Z]/.test(texte) || /[a-z]/.test(texte)) return texte; // pas tout en majuscules
+    let majuscule = true;
+    let res = "";
+    for (const c of texte.toLowerCase()) {
+      if (majuscule && c.toLowerCase() !== c.toUpperCase()) {
+        res += c.toUpperCase();
+        majuscule = false;
+      } else {
+        res += c;
+      }
+      if (".!?".includes(c)) majuscule = true;
+    }
+    return res.replace(/\bi\b/g, "I"); // « i », « i'm », « i'll » → « I »…
+  }
+
+  const avertis = new Set();
+  function avertir(message) {
+    if (avertis.has(message)) return;
+    avertis.add(message);
+    console.warn("[MangaTranslator]", message);
+  }
+
+  // Renvoie les traductions françaises (le texte anglais en cas d'échec, pour ne rien perdre)
   async function traduire(textes) {
-    return textes;
+    const moteur = reglages.moteur === "deepl" ? "deepl" : "chrome";
+    const sources = textes.map(cassePhrase);
+    const cles = sources.map((t) => `tr:${moteur}:${MT.empreinte(t)}`);
+    const cache = await chrome.storage.local.get(cles);
+    const resultat = sources.map((t, i) => (cache[cles[i]]?.s === t ? cache[cles[i]].t : null));
+    const manquants = [...new Set(sources.filter((t, i) => resultat[i] === null && t.trim()))];
+    if (manquants.length) {
+      try {
+        const traductions = moteur === "deepl" ? await viaDeepL(manquants) : await viaChrome(manquants);
+        const parTexte = new Map(manquants.map((t, i) => [t, traductions[i]]));
+        const aStocker = {};
+        sources.forEach((t, i) => {
+          if (resultat[i] !== null || !parTexte.get(t)) return;
+          resultat[i] = parTexte.get(t);
+          aStocker[cles[i]] = { s: t, t: resultat[i] };
+        });
+        await chrome.storage.local.set(aStocker);
+      } catch (e) {
+        avertir(`traduction ${moteur === "deepl" ? "DeepL" : "Chrome"} impossible, texte anglais affiché : ${e.message}`);
+      }
+    }
+    return resultat.map((t, i) => t ?? sources[i]);
+  }
+
+  async function viaDeepL(textes) {
+    const rep = await chrome.runtime.sendMessage({ type: "traduire", textes });
+    if (!rep?.ok) throw new Error(rep?.erreur || "pas de réponse du service worker");
+    return rep.traductions;
+  }
+
+  async function viaChrome(textes) {
+    const t = await traducteurChrome();
+    return Promise.all(textes.map((x) => t.translate(x)));
+  }
+
+  // --- API Translator intégrée à Chrome (138+) : un seul traducteur pour la page
+  const LANGUES = { sourceLanguage: "en", targetLanguage: "fr" };
+  let traducteur = null; // promesse
+  let bouton = null;
+
+  function traducteurChrome() {
+    traducteur ||= creerTraducteur();
+    return traducteur;
+  }
+
+  async function creerTraducteur() {
+    if (!("Translator" in self)) {
+      avis("Traduction Chrome indisponible (Chrome 138 ou plus récent requis). Choisis DeepL dans le popup ou mets Chrome à jour.");
+      throw new Error("API Translator absente de ce Chrome");
+    }
+    const dispo = await Translator.availability(LANGUES);
+    LOG("Translator.availability :", dispo);
+    if (dispo === "available") return Translator.create(LANGUES);
+    if (dispo === "unavailable") {
+      avis("Chrome ne sait pas traduire de l'anglais vers le français sur cet ordinateur. Choisis DeepL dans le popup.");
+      throw new Error("anglais → français indisponible dans Chrome");
+    }
+    // « downloadable » ou « downloading » : le premier create() exige un clic
+    return new Promise((ok) => boutonActivation(ok));
+  }
+
+  function boutonActivation(ok) {
+    bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.className = "mt-bouton";
+    bouton.textContent = "Activer la traduction (téléchargement unique)";
+    const b = bouton;
+    b.addEventListener("click", async () => {
+      if (b.disabled) return;
+      b.disabled = true;
+      b.textContent = "Téléchargement du modèle de traduction…";
+      try {
+        const t = await Translator.create({
+          ...LANGUES,
+          monitor(m) {
+            m.addEventListener("downloadprogress", (e) => {
+              b.textContent = `Téléchargement du modèle de traduction… ${Math.round(e.loaded * 100)} %`;
+            });
+          },
+        });
+        b.remove();
+        if (bouton === b) bouton = null;
+        ok(t);
+      } catch (e) {
+        b.disabled = false;
+        b.textContent = "Échec du téléchargement, cliquer pour réessayer";
+        avertir("Translator.create : " + e.message);
+      }
+    });
+    document.documentElement.append(b);
+  }
+
+  // Message flottant, fermé d'un clic
+  function avis(texte) {
+    if (avertis.has(texte)) return;
+    avertis.add(texte);
+    const a = document.createElement("button");
+    a.type = "button";
+    a.className = "mt-bouton mt-avis";
+    a.textContent = texte + " ✕";
+    a.addEventListener("click", () => a.remove());
+    document.documentElement.append(a);
   }
 
   // -------------------------------------------------------------- affichage
@@ -415,6 +556,7 @@
     if (zone !== "local") return;
     if (changements.sites) verifierActivation();
     if (changements.police && reglages) reglages.police = changements.police.newValue;
+    if (changements.moteur && reglages) reglages.moteur = changements.moteur.newValue;
   });
 
   verifierActivation();

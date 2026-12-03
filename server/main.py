@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 import config
+import deepl
 import images
 import moteur
 import traitement
@@ -145,7 +146,22 @@ async def ocr(request: Request):
 
 @app.post("/translate", dependencies=[Depends(verifier_token)])
 async def translate(request: Request):
-    raise HTTPException(status_code=501, detail="Traduction pas encore disponible")
+    """{texts:[...], target:"fr"} → {translations:[...]} via DeepL."""
+    try:
+        corps = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="JSON attendu : {texts, target}")
+    if not isinstance(corps, dict):
+        raise HTTPException(status_code=400, detail="JSON attendu : {texts, target}")
+    debut = time.perf_counter()
+    try:
+        textes, cible = deepl.verifier(corps.get("texts"), corps.get("target", "fr"))
+        traductions = await deepl.traduire(textes, cible)
+    except deepl.ErreurDeepL as e:
+        raise HTTPException(status_code=e.statut, detail=str(e))
+    log.info("deepl %d texte(s), %d caractères en %.2f s", len(textes), sum(map(len, textes)),
+             time.perf_counter() - debut)
+    return {"translations": traductions}
 
 
 if __name__ == "__main__":

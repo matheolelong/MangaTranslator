@@ -211,6 +211,24 @@ async function jonction(srcHaut, srcBas) {
   }
 }
 
+// ------------------------------------------------------ traduction DeepL
+// Les traductions Chrome se font dans le content script (l'API Translator
+// n'existe pas dans le service worker) ; DeepL passe par le serveur.
+
+async function traduireDeepL(textes) {
+  const reglages = await MT.reglages();
+  const resultat = [];
+  for (let i = 0; i < textes.length; i += 50) { // 50 textes max par appel DeepL
+    const res = await appelServeur(reglages, "/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ texts: textes.slice(i, i + 50), target: "fr" }),
+    });
+    resultat.push(...res.translations);
+  }
+  return resultat;
+}
+
 // Pour tester depuis la console du service worker : await ocrImage("https://…/image.jpg")
 self.ocrImage = ocrImage;
 
@@ -218,6 +236,12 @@ chrome.runtime.onMessage.addListener((msg, envoyeur, repondre) => {
   if (msg?.type === "jonction" && typeof msg.haut === "string" && typeof msg.bas === "string") {
     jonction(msg.haut, msg.bas)
       .then((res) => repondre({ ok: true, res }))
+      .catch((e) => repondre({ ok: false, erreur: e.message || String(e) }));
+    return true;
+  }
+  if (msg?.type === "traduire" && Array.isArray(msg.textes)) {
+    traduireDeepL(msg.textes)
+      .then((traductions) => repondre({ ok: true, traductions }))
       .catch((e) => repondre({ ok: false, erreur: e.message || String(e) }));
     return true;
   }
