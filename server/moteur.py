@@ -1,0 +1,86 @@
+"""Moteurs RapidOCR : un par thread de travail, sur le CPU."""
+import asyncio
+import os
+import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from PIL import Image
+
+NB_THREADS = max(1, os.cpu_count() or 1)
+SCORE_MIN = 0.5
+# Marge autour des boîtes détectées : 2,0 évite les lettres rognées (« THiS ») avec le modèle anglais
+UNCLIP = 2.0
+MODELES = Path(__file__).resolve().parent / "modeles"
+log = logging.getLogger("manga")
+
+_local = threading.local()
+_pool = ThreadPoolExecutor(max_workers=NB_THREADS, thread_name_prefix="ocr")
+_semaphore: asyncio.Semaphore | None = None
+
+
+def _moteur():
+    """Moteur propre au thread courant, créé au premier usage."""
+    m = getattr(_local, "moteur", None)
+    if m is None:
+        from rapidocr_onnxruntime import RapidOCR
+
+        # 1 thread ONNX par moteur : les N moteurs se partagent les cœurs sans se gêner.
+        # Pas de classifieur d'orientation : le texte des bulles est droit, on gagne du temps.
+        options = dict(intra_op_num_threads=1, inter_op_num_threads=1, use_cls=False)
+        det, rec = MODELES / "en_det.onnx", MODELES / "en_rec.onnx"
+        if det.exists() and rec.exists():
+            options.update(det_model_path=str(det), rec_model_path=str(rec))
+        m = RapidOCR(**options)
+        _local.moteur = m
+    return m
+
+
+def nb_lettres(texte: str) -> int:
+    return sum(1 for c in texte if c.isalpha())
+
+
+def lignes_brutes(img: Image.Image) -> list[dict]:
+    """OCR d'une image RGB → lignes {x, y, w, h, text, score} en pixels de l'image."""
+    resultat, _ = _moteur()(img, unclip_ratio=UNCLIP, box_thresh=0.5, text_score=SCORE_MIN)
+    lignes = []
+    for boite, texte, score in resultat or []:
+        score = float(score)
+        texte = texte.strip()
+        if score < SCORE_MIN or nb_lettres(texte) < 2:
+            continue
+        xs = [p[0] for p in boite]
+        ys = [p[1] for p in boite]
+        x, y = min(xs), min(ys)
+        lignes.append({
+            "x": int(round(x)), "y": int(round(y)),
+            "w": int(round(max(xs) - x)), "h": int(round(max(ys) - y)),
+            "text": texte, "score": round(score, 3),
+        })
+    return lignes
+
+
+def _semaphore_ocr() -> asyncio.Semaphore:
+    global _semaphore
+    if _semaphore is None:
+        _semaphore = asyncio.Semaphore(NB_THREADS)
+    return _semaphore
+
+
+async def executer(fonction, *args):
+    """Lance une fonction OCR dans le pool, au plus NB_THREADS à la fois."""
+    async with _semaphore_ocr():
+        return await asyncio.get_running_loop().run_in_executor(_pool, fonction, *args)
+
+
+def modeles_anglais() -> bool:
+    return (MODELES / "en_det.onnx").exists() and (MODELES / "en_rec.onnx").exists()
+
+
+def prechauffer() -> None:
+    """Crée les moteurs à l'avance pour que la 1re image ne paie pas le chargement."""
+    if not modeles_anglais():
+        log.warning("Modèles anglais absents : lance telecharger_modeles.py (modèles chinois utilisés, plus lents)")
+    vide = Image.new("RGB", (64, 64), "white")
+    list(_pool.map(lambda _: _moteur()(vide), range(NB_THREADS)))
