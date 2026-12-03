@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "MangaTranslator",
+  "version": "0.1.0",
+  "description": "Traduit en français le texte anglais des scans manga / manhwa / webtoon, par-dessus l'image.",
+  "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["commun.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "MangaTranslator",
+    "default_icon": {
+      "16": "icones/icone16.png",
+      "32": "icones/icone32.png",
+      "48": "icones/icone48.png",
+      "128": "icones/icone128.png"
+    }
+  },
+  "icons": {
+    "16": "icones/icone16.png",
+    "32": "icones/icone32.png",
+    "48": "icones/icone48.png",
+    "128": "icones/icone128.png"
+  },
+  "commands": {
+    "basculer": {
+      "suggested_key": { "default": "Alt+T" },
+      "description": "Montrer / cacher les traductions"
+    }
+  }
+}
