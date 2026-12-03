@@ -53,6 +53,9 @@
     for (const etat of etats.values()) etat.calque?.remove();
     etats.clear();
     file.clear();
+    // Les jonctions seront relues : sinon, à la réactivation, elles passeraient pour déjà faites
+    jonctionsFaites = new Map();
+    LOG("désactivé");
   }
 
   // ------------------------------------------------------------- détection
@@ -307,7 +310,7 @@
     }
   }
 
-  const jonctionsFaites = new Map(); // clé → "en-cours" | "faite" | nombre d'échecs
+  let jonctionsFaites = new Map(); // clé → "en-cours" | "faite" | nombre d'échecs (remise à zéro par arreter())
 
   function nomImage(img) {
     const i = [...document.images].indexOf(img);
@@ -318,9 +321,11 @@
     const eH = etats.get(haut);
     const eB = etats.get(bas);
     const cle = eH.src + "|" + eB.src;
-    const deja = jonctionsFaites.get(cle);
+    // Une réponse arrivée après une désactivation s'inscrit dans l'ancienne liste, pas dans la nouvelle
+    const faites = jonctionsFaites;
+    const deja = faites.get(cle);
     if (deja === "en-cours" || deja === "faite" || deja >= 2) return;
-    jonctionsFaites.set(cle, "en-cours");
+    faites.set(cle, "en-cours");
     let rep;
     try {
       rep = await chrome.runtime.sendMessage({ type: "jonction", haut: eH.srcEnvoye, bas: eB.srcEnvoye });
@@ -329,12 +334,12 @@
     }
     if (!rep?.ok) {
       const echecs = (typeof deja === "number" ? deja : 0) + 1;
-      jonctionsFaites.set(cle, echecs);
+      faites.set(cle, echecs);
       console.warn(`[MangaTranslator] jonction ${nomImage(haut)} / ${nomImage(bas)} illisible (essai ${echecs}/2) :`, rep?.erreur);
       if (echecs < 2) setTimeout(chercherToutesJonctions, 3000);
       return;
     }
-    jonctionsFaites.set(cle, "faite");
+    faites.set(cle, "faite");
     console.info(`[MangaTranslator] jonction ${nomImage(haut)} / ${nomImage(bas)} : ${rep.res.blocks.length} bulle(s) coupée(s)`);
     if (etats.get(haut) !== eH || etats.get(bas) !== eB || !rep.res.blocks.length) return;
     const { blocks, hautW, hautH, basW, basH } = rep.res;
