@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MangaTranslator" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#1E1E1E</item>
+        <item name="android:colorAccent">#E8A33D</item>
+        <item name="android:statusBarColor">#1E1E1E</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

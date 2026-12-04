@@ -153,3 +153,17 @@ le popup (et autoriser l'accès aux URL de fichier dans les détails de l'extens
 - **Console (F12)** : les messages commencent par `[MangaTranslator]` ; cocher le niveau
   « Détaillé » pour voir aussi le suivi (activation, bulles coupées entre deux images).
 - **Vieux résultats** après une mise à jour : popup → « Vider le cache ».
+
+---
+
+## 3. App Android
+
+Dossier `android/` : un petit navigateur (barre d'adresse + WebView, sans moteur de recherche)
+dans lequel le code de l'extension sera injecté. Compilé par GitHub Actions
+(`.github/workflows/android.yml`) à chaque push qui touche `android/` ou `extension/`.
+
+- **Installer / mettre à jour** : ouvrir sur le téléphone
+  <https://github.com/matheolelong/MangaTranslator/releases/download/android/MangaTranslator.apk>
+- **Signature** : secrets du dépôt `MT_KEYSTORE_BASE64` et `MT_KEYSTORE_PASSWORD`
+  (clé gardée sur le serveur dans `~/.config/mangatranslator/`, jamais dans le dépôt).
+  Sans eux, l'APK est signé avec une clé jetable et il faut désinstaller avant chaque mise à jour.
