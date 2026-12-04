@@ -121,6 +121,20 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
+        <TextView
+            style="@style/Etiquette"
+            android:text="Navigation" />
+
+        <CheckBox
+            android:id="@+id/bloquer_pubs"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Bloquer les pubs" />
+
+        <TextView
+            style="@style/Info"
+            android:text="Liste publique de serveurs publicitaires (pgl.yoyo.org), mise à jour chaque semaine. À décocher si un site ne marche plus." />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

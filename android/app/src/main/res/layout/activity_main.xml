@@ -6,6 +6,7 @@
     android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/barre"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="#1E1E1E"
@@ -29,6 +30,22 @@
             android:textColor="#FFFFFF"
             android:textColorHint="#888888"
             android:textSize="15sp" />
+
+        <ImageButton
+            android:id="@+id/favoris"
+            android:layout_width="40dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Favoris"
+            android:src="@drawable/etoile_vide" />
+
+        <ImageButton
+            android:id="@+id/plein_ecran"
+            android:layout_width="40dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Plein écran"
+            android:src="@drawable/plein_ecran" />
 
         <ImageButton
             android:id="@+id/recharger"

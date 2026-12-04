@@ -2,19 +2,24 @@ package fr.matheo.mangatranslator
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.HttpResponseCache
+import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -26,6 +31,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.File
 
 /**
@@ -46,6 +52,10 @@ class MainActivity : Activity() {
     private val erreursMontrees = HashSet<String>()
     private lateinit var basculer: ImageButton
     private var traductionsVisibles = true
+    private lateinit var bloqueur: BloqueurPubs
+    private lateinit var barre: View
+    private lateinit var boutonFavoris: ImageButton
+    private var pleinEcran = false
 
     /** Réglages au moment d'ouvrir l'écran de réglages : comparés au retour. */
     private var avantReglages: Map<String, Any>? = null
@@ -85,13 +95,27 @@ class MainActivity : Activity() {
         traduction = Traduction()
         pont = Pont(stockage, MoteurOcr(stockage, page.settings.userAgentString), traduction, ::montrerErreur)
         brancherExtension()
+        bloqueur = BloqueurPubs(this)
+        bloqueur.actif = stockage.bloquerPubs
 
         page.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val schema = req.url.scheme?.lowercase()
                 // On reste dans l'app pour http(s) ; le reste (intent:, market:,
                 // liens d'applis publicitaires…) est simplement bloqué.
-                return schema != "http" && schema != "https"
+                if (schema != "http" && schema != "https") return true
+                // Redirection de toute la page vers une pub
+                if (bloqueur.bloque(req.url.host)) {
+                    Toast.makeText(this@MainActivity, "Pub bloquée : ${req.url.host}", Toast.LENGTH_SHORT).show()
+                    return true
+                }
+                return false
+            }
+
+            // Scripts, images, cadres publicitaires de la page (appelé hors du fil principal)
+            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
+                if (req.isForMainFrame || !bloqueur.bloque(req.url.host)) return null
+                return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
@@ -107,10 +131,12 @@ class MainActivity : Activity() {
                 if (!adresse.hasFocus()) adresse.setText(url)
                 pont.urlPage = url
                 majBasculer()
+                majFavoris()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 if (!adresse.hasFocus()) adresse.setText(url)
+                majFavoris()
                 prefs.edit().putString("derniere", url).apply()
             }
         }
@@ -130,6 +156,10 @@ class MainActivity : Activity() {
         }
 
         findViewById<ImageButton>(R.id.recharger).setOnClickListener { page.reload() }
+        barre = findViewById(R.id.barre)
+        boutonFavoris = findViewById(R.id.favoris)
+        boutonFavoris.setOnClickListener { montrerFavoris() }
+        findViewById<ImageButton>(R.id.plein_ecran).setOnClickListener { changerPleinEcran(true) }
         findViewById<ImageButton>(R.id.reglages).setOnClickListener { ouvrirReglages() }
         basculer = findViewById(R.id.basculer)
         basculer.setOnClickListener {
@@ -142,8 +172,95 @@ class MainActivity : Activity() {
             savedInstanceState != null -> page.restoreState(savedInstanceState)
             lienRecu(intent) != null -> ouvrir(lienRecu(intent)!!)
             else -> prefs.getString("derniere", null)?.let { page.loadUrl(it) }
-                ?: adresse.requestFocus()
+                ?: if (lireFavoris().isNotEmpty()) montrerFavoris() else adresse.requestFocus()
         }
+    }
+
+    // ------------------------------------------------------------------ favoris
+
+    /** Favoris : [{ "titre": …, "url": … }] dans les préférences. */
+    private fun lireFavoris(): List<Pair<String, String>> {
+        val a = try {
+            JSONArray(prefs.getString("favoris", "[]"))
+        } catch (e: Exception) {
+            JSONArray()
+        }
+        return (0 until a.length()).mapNotNull { i ->
+            a.optJSONObject(i)?.let { it.optString("titre") to it.optString("url") }
+        }
+    }
+
+    private fun ecrireFavoris(liste: List<Pair<String, String>>) {
+        val a = JSONArray()
+        for ((titre, url) in liste) a.put(JSONObject().put("titre", titre).put("url", url))
+        prefs.edit().putString("favoris", a.toString()).apply()
+        majFavoris()
+    }
+
+    /** Étoile pleine si la page affichée est dans les favoris. */
+    private fun majFavoris() {
+        val url = page.url
+        val present = url != null && lireFavoris().any { it.second == url }
+        boutonFavoris.setImageResource(if (present) R.drawable.etoile_pleine else R.drawable.etoile_vide)
+    }
+
+    private fun montrerFavoris() {
+        val favoris = lireFavoris()
+        val url = page.url?.takeIf { it.startsWith("http") }
+        val present = url != null && favoris.any { it.second == url }
+        val boite = AlertDialog.Builder(this).setTitle("Favoris")
+        if (favoris.isEmpty()) boite.setMessage("Aucun favori pour l'instant.")
+        else boite.setItems(favoris.map { it.first }.toTypedArray()) { _, i -> ouvrir(favoris[i].second) }
+        if (url != null) {
+            if (present) {
+                boite.setPositiveButton("Retirer cette page") { _, _ -> ecrireFavoris(favoris.filter { it.second != url }) }
+            } else {
+                boite.setPositiveButton("Ajouter cette page") { _, _ ->
+                    val titre = page.title?.takeIf { it.isNotBlank() } ?: Uri.parse(url).host ?: url
+                    ecrireFavoris(favoris + (titre to url))
+                    Toast.makeText(this, "Ajouté aux favoris", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        if (favoris.isNotEmpty()) boite.setNeutralButton("Supprimer…") { _, _ -> supprimerFavoris() }
+        boite.setNegativeButton("Fermer", null).show()
+    }
+
+    private fun supprimerFavoris() {
+        val favoris = lireFavoris()
+        val coches = BooleanArray(favoris.size)
+        AlertDialog.Builder(this)
+            .setTitle("Supprimer des favoris")
+            .setMultiChoiceItems(favoris.map { it.first }.toTypedArray(), coches) { _, i, oui -> coches[i] = oui }
+            .setPositiveButton("Supprimer") { _, _ -> ecrireFavoris(favoris.filterIndexed { i, _ -> !coches[i] }) }
+            .setNegativeButton("Annuler", null)
+            .show()
+    }
+
+    // -------------------------------------------------------------- plein écran
+
+    /** Cache la barre d'adresse et les barres d'Android ; le bouton Retour en sort. */
+    private fun changerPleinEcran(actif: Boolean) {
+        pleinEcran = actif
+        barre.visibility = if (actif) View.GONE else View.VISIBLE
+        if (Build.VERSION.SDK_INT >= 30) {
+            val controle = window.insetsController ?: return
+            if (actif) {
+                controle.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controle.hide(WindowInsets.Type.systemBars())
+            } else {
+                controle.show(WindowInsets.Type.systemBars())
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (actif) {
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            } else {
+                View.SYSTEM_UI_FLAG_VISIBLE
+            }
+        }
+        if (actif) Toast.makeText(this, "Plein écran : Retour pour en sortir", Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -267,7 +384,8 @@ ${asset("extension/content.js")}
 
     @Deprecated("Remplacé par OnBackInvokedCallback, mais suffisant ici")
     override fun onBackPressed() {
-        if (page.canGoBack()) page.goBack() else @Suppress("DEPRECATION") super.onBackPressed()
+        if (pleinEcran) changerPleinEcran(false)
+        else if (page.canGoBack()) page.goBack() else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     override fun onPause() {
@@ -279,6 +397,7 @@ ${asset("extension/content.js")}
     override fun onResume() {
         super.onResume()
         page.onResume()
+        bloqueur.actif = stockage.bloquerPubs
         transmettreReglages()
     }
 

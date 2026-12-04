@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.RadioButton
@@ -59,6 +60,11 @@ class ReglagesActivity : Activity() {
         }
         choix(findViewById(R.id.polices), Stockage.POLICES, stockage.police, police = true) {
             stockage.ecrire("police", it)
+        }
+
+        findViewById<CheckBox>(R.id.bloquer_pubs).apply {
+            isChecked = stockage.bloquerPubs
+            setOnCheckedChangeListener { _, oui -> stockage.ecrire("bloquerPubs", oui) }
         }
 
         findViewById<Button>(R.id.tester).setOnClickListener { tester(it as Button) }

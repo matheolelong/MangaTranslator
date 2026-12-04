@@ -74,6 +74,9 @@ class Stockage private constructor(context: Context) : SQLiteOpenHelper(context,
     val police: String
         get() = (lire("police") as? String)?.takeIf { it in POLICES } ?: POLICE_COMIC
 
+    val bloquerPubs: Boolean
+        get() = lire("bloquerPubs") as? Boolean ?: true
+
     fun siteActif(domaine: String) = domaine.isNotEmpty() && domaine in sites
 
     companion object {
