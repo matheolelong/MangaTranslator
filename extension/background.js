@@ -259,3 +259,28 @@ chrome.commands.onCommand.addListener(async (commande) => {
   const [onglet] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (onglet?.id) chrome.tabs.sendMessage(onglet.id, { type: "basculer" }).catch(() => {});
 });
+
+// ------------------------------------------------- nettoyage du cache (24 h)
+// Résultats d'OCR (ocr:… { r, t: date }) et traductions (tr:… { s, t, d: date }) de plus
+// de MT.CACHE_MS : effacés au démarrage du navigateur, à l'installation, puis toutes les heures.
+
+async function purgerCache() {
+  const limite = Date.now() - MT.CACHE_MS;
+  const tout = await chrome.storage.local.get(null);
+  const vieux = Object.keys(tout).filter((k) => {
+    if (k.startsWith("ocr:")) return !(tout[k]?.t >= limite);
+    if (k.startsWith("tr:")) return !(tout[k]?.d >= limite); // sans date (ancienne version) : effacé
+    return false;
+  });
+  if (vieux.length) await chrome.storage.local.remove(vieux);
+  return vieux.length;
+}
+self.purgerCache = purgerCache; // pour tester depuis la console du service worker
+
+chrome.runtime.onStartup.addListener(() => purgerCache());
+chrome.runtime.onInstalled.addListener(() => purgerCache());
+// Chrome peut oublier les alarmes au redémarrage : recréée à chaque réveil si besoin
+chrome.alarms.get("purge-cache").then((a) => a || chrome.alarms.create("purge-cache", { periodInMinutes: 60 }));
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name === "purge-cache") purgerCache();
+});

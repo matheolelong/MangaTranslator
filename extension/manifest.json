@@ -3,7 +3,7 @@
   "name": "MangaTranslator",
   "version": "0.1.0",
   "description": "Traduit en français le texte anglais des scans manga / manhwa / webtoon, par-dessus l'image.",
-  "permissions": ["storage", "unlimitedStorage"],
+  "permissions": ["storage", "unlimitedStorage", "alarms"],
   "host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "background.js"
