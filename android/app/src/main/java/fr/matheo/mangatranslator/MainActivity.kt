@@ -2,9 +2,13 @@ package fr.matheo.mangatranslator
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.net.http.HttpResponseCache
 import android.os.Bundle
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -15,13 +19,23 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 
 /**
- * Étape 1 : un navigateur minimal (barre d'adresse + WebView).
- * Pas de moteur de recherche : ce qu'on tape est toujours traité comme une adresse.
+ * Un navigateur minimal (barre d'adresse + WebView) dans lequel le code de
+ * l'extension est injecté. Pas de moteur de recherche : ce qu'on tape est
+ * toujours traité comme une adresse.
  */
 class MainActivity : Activity() {
 
@@ -30,6 +44,9 @@ class MainActivity : Activity() {
     private lateinit var progression: ProgressBar
 
     private val prefs by lazy { getSharedPreferences("navigation", MODE_PRIVATE) }
+    private lateinit var stockage: Stockage
+    private lateinit var pont: Pont
+    private val erreursMontrees = HashSet<String>()
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +72,16 @@ class MainActivity : Activity() {
             javaScriptCanOpenWindowsAutomatically = false
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(page, true)
+        // Pour déboguer depuis le PC : chrome://inspect (téléphone branché en USB)
+        WebView.setWebContentsDebuggingEnabled(true)
+        // Cache HTTP des images téléchargées pour l'OCR (comme cache: "force-cache")
+        if (HttpResponseCache.getInstalled() == null) {
+            HttpResponseCache.install(File(cacheDir, "images"), 100L * 1024 * 1024)
+        }
+
+        stockage = Stockage(this)
+        pont = Pont(stockage, MoteurOcr(stockage, page.settings.userAgentString), ::montrerErreur)
+        brancherExtension()
 
         page.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
@@ -66,6 +93,14 @@ class MainActivity : Activity() {
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 if (!adresse.hasFocus()) adresse.setText(url)
+                pont.urlPage = url
+                erreursMontrees.clear()
+            }
+
+            // Changement d'adresse sans rechargement (sites en JavaScript, history.pushState)
+            override fun doUpdateVisitedHistory(view: WebView, url: String, recharge: Boolean) {
+                if (!adresse.hasFocus()) adresse.setText(url)
+                pont.urlPage = url
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -89,6 +124,7 @@ class MainActivity : Activity() {
         }
 
         findViewById<ImageButton>(R.id.recharger).setOnClickListener { page.reload() }
+        findViewById<ImageButton>(R.id.reglages).setOnClickListener { ouvrirReglages() }
 
         when {
             savedInstanceState != null -> page.restoreState(savedInstanceState)
@@ -96,6 +132,106 @@ class MainActivity : Activity() {
             else -> prefs.getString("derniere", null)?.let { page.loadUrl(it) }
                 ?: adresse.requestFocus()
         }
+    }
+
+    /**
+     * Injecte pont.js + commun.js + content.js (+ content.css) au début de chaque page,
+     * lancés une fois le DOM prêt, comme le content script de l'extension.
+     */
+    private fun brancherExtension() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        ) {
+            Toast.makeText(this, "WebView trop ancienne : mets à jour « Android System WebView »", Toast.LENGTH_LONG).show()
+            return
+        }
+        fun asset(nom: String) = assets.open(nom).bufferedReader().use { it.readText() }
+        val css = JSONObject.quote(asset("extension/content.css"))
+        val script = """
+(() => {
+  if (window.top !== window || window.__mtInjecte || !window.mtPont) return;
+  window.__mtInjecte = true;
+  const pont = window.mtPont; // gardé tout de suite, avant que la page puisse y toucher
+${asset("pont.js")}
+  const chrome = mtCreerChrome(pont);
+  const lancer = () => {
+    try {
+      // Feuille construite : pas bloquée par la Content-Security-Policy du site
+      const feuille = new CSSStyleSheet();
+      feuille.replaceSync($css);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, feuille];
+    } catch (e) {
+      console.error("[MangaTranslator] CSS :", e);
+    }
+    (function (chrome) {
+${asset("extension/commun.js")}
+${asset("extension/content.js")}
+    })(chrome);
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", lancer, { once: true });
+  else lancer();
+})();
+"""
+        WebViewCompat.addWebMessageListener(page, "mtPont", setOf("*"), pont)
+        WebViewCompat.addDocumentStartJavaScript(page, script, setOf("*"))
+    }
+
+    /** Erreur d'OCR : affichée une fois par page (sur mobile, pas d'infobulle sur les pastilles). */
+    private fun montrerErreur(texte: String) {
+        if (erreursMontrees.add(texte)) Toast.makeText(this, "MangaTranslator : $texte", Toast.LENGTH_LONG).show()
+    }
+
+    /** Réglages minimaux (l'écran complet viendra plus tard) : serveur, token, site activé. */
+    private fun ouvrirReglages() {
+        val domaine = Stockage.domaine(Uri.parse(pont.urlPage).host)
+        val dp = resources.displayMetrics.density
+        fun titre(texte: String) = TextView(this).apply {
+            text = texte
+            setPadding(0, (12 * dp).toInt(), 0, 0)
+        }
+        val serveur = EditText(this).apply {
+            setText(stockage.serveur)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            isSingleLine = true
+        }
+        val token = EditText(this).apply {
+            setText(stockage.token)
+            hint = "Le même que dans l'extension"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isSingleLine = true
+        }
+        val actif = CheckBox(this).apply {
+            text = if (domaine.isEmpty()) "Ouvre d'abord un site" else "Traduire sur $domaine"
+            isChecked = stockage.siteActif(domaine)
+            isEnabled = domaine.isNotEmpty()
+        }
+        val boite = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((22 * dp).toInt(), (4 * dp).toInt(), (22 * dp).toInt(), 0)
+            addView(titre("Serveur OCR"))
+            addView(serveur)
+            addView(titre("Token"))
+            addView(token)
+            addView(actif)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Réglages")
+            .setView(boite)
+            .setPositiveButton("Enregistrer") { _, _ ->
+                stockage.ecrire(
+                    mapOf(
+                        "serveur" to serveur.text.toString().trim().trimEnd('/'),
+                        "token" to token.text.toString().trim(),
+                    )
+                )
+                if (domaine.isNotEmpty() && actif.isChecked != stockage.siteActif(domaine)) {
+                    val sites = JSONArray(stockage.sites.filter { it != domaine } + (if (actif.isChecked) listOf(domaine) else emptyList()))
+                    stockage.ecrire("sites", sites)
+                    pont.signalerChangement("sites", sites) // content.js s'active / se désactive aussitôt
+                }
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
     }
 
     /** Transforme ce qui a été tapé en adresse : ajoute https:// si besoin. */

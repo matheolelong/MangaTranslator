@@ -45,4 +45,18 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // Le code de l'extension (commun.js, content.js, content.css) est repris tel quel
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/extension"))
+}
+
+val copierExtension by tasks.registering(Copy::class) {
+    from("../../extension") { include("commun.js", "content.js", "content.css") }
+    into(layout.buildDirectory.dir("generated/extension/extension"))
+}
+tasks.named("preBuild") { dependsOn(copierExtension) }
+
+dependencies {
+    // addWebMessageListener / addDocumentStartJavaScript
+    implementation("androidx.webkit:webkit:1.12.1")
 }
