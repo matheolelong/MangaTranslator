@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.net.http.HttpResponseCache
 import android.os.Bundle
@@ -74,7 +73,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adresse: EditText
     private lateinit var boutonFavori: ImageButton
     private lateinit var progression: LinearProgressIndicator
-    private lateinit var puceEtat: TextView
     private lateinit var basculer: FloatingActionButton
     private lateinit var boutonsFlottants: View
 
@@ -116,7 +114,6 @@ class MainActivity : AppCompatActivity() {
         adresse = findViewById(R.id.adresse)
         boutonFavori = findViewById(R.id.favoris)
         progression = findViewById(R.id.progression)
-        puceEtat = findViewById(R.id.puce_etat)
         basculer = findViewById(R.id.basculer)
         boutonsFlottants = findViewById(R.id.boutons_flottants)
         ecranAccueil = findViewById(R.id.ecran_accueil)
@@ -132,7 +129,7 @@ class MainActivity : AppCompatActivity() {
         preparerPage()
         pont = Pont(
             stockage, MoteurOcr(stockage, page.settings.userAgentString), traduction,
-            ::montrerErreur, ::majActivite,
+            ::montrerErreur,
         )
         brancherExtension()
         preparerLecture()
@@ -250,7 +247,6 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 pont.urlPage = url
-                pont.nouvellePage()
                 erreursMontrees.clear()
                 traductionsVisibles = true // content.js repart à zéro sur chaque page
                 enChargement = true
@@ -387,33 +383,6 @@ class MainActivity : AppCompatActivity() {
         adresse.visibility = View.GONE
         pilule.visibility = View.VISIBLE
         cacherClavier()
-    }
-
-    /** « Traduction DeepL · 8 / 12 images », caché 2,5 s après la dernière image. */
-    private fun majActivite(traitees: Int, demandees: Int) {
-        principal.removeCallbacks(cacherPuce)
-        if (demandees == 0) {
-            puceEtat.visibility = View.GONE
-            return
-        }
-        val moteur = if (stockage.moteur == "deepl") "DeepL" else "Google"
-        puceEtat.visibility = View.VISIBLE
-        if (traitees < demandees) {
-            puceEtat.text = "Traduction $moteur · $traitees / $demandees images"
-            puceEtat.setCompoundDrawablesRelativeWithIntrinsicBounds(point(R.color.ambre), null, null, null)
-        } else {
-            puceEtat.text = "Traduit · $demandees image${if (demandees > 1) "s" else ""}"
-            puceEtat.setCompoundDrawablesRelativeWithIntrinsicBounds(point(R.color.vert_texte), null, null, null)
-            principal.postDelayed(cacherPuce, 2500)
-        }
-    }
-
-    private val cacherPuce = Runnable { puceEtat.visibility = View.GONE }
-
-    private fun point(couleur: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(ContextCompat.getColor(this@MainActivity, couleur))
-        setSize((8 * dp).roundToInt(), (8 * dp).roundToInt())
     }
 
     /** Petite capture de la page pour l'accueil. */

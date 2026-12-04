@@ -25,22 +25,7 @@ class Pont(
     private val ocr: MoteurOcr,
     private val traduction: Traduction,
     private val surErreur: (String) -> Unit,
-    /** Avancement de la page : (images traitées, images demandées). Fil principal. */
-    private val surActivite: (Int, Int) -> Unit,
 ) : WebViewCompat.WebMessageListener {
-
-    // Compteurs d'images de la page affichée ; la génération ignore les réponses d'une page quittée
-    private var generation = 0
-    private var demandees = 0
-    private var traitees = 0
-
-    /** Nouvelle page : compteurs à zéro. Fil principal. */
-    fun nouvellePage() {
-        generation++
-        demandees = 0
-        traitees = 0
-        surActivite(0, 0)
-    }
 
     private val principal = Handler(Looper.getMainLooper())
     private val travail = Executors.newCachedThreadPool()
@@ -68,12 +53,6 @@ class Pont(
         proxyActuel = replyProxy
         val domaine = Stockage.domaine(sourceOrigin.host)
         val page = urlPage
-        val estOcr = m.optString("type") == "message" && m.optJSONObject("msg")?.optString("type") == "ocr"
-        val gen = generation
-        if (estOcr) {
-            demandees++
-            surActivite(traitees, demandees)
-        }
         travail.execute {
             val reponse = JSONObject().put("id", id)
             try {
@@ -81,13 +60,7 @@ class Pont(
             } catch (e: Exception) {
                 reponse.put("erreur", e.message ?: e.toString())
             }
-            principal.post {
-                replyProxy.postMessage(reponse.toString())
-                if (estOcr && gen == generation) {
-                    traitees++
-                    surActivite(traitees, demandees)
-                }
-            }
+            principal.post { replyProxy.postMessage(reponse.toString()) }
         }
     }
 

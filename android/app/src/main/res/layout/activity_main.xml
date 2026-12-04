@@ -140,24 +140,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 
-            <!-- « Traduction DeepL · 8 / 12 images » -->
-            <TextView
-                android:id="@+id/puce_etat"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/puce_etat"
-                android:drawablePadding="8dp"
-                android:fontFamily="@font/poppins_medium"
-                android:paddingStart="14dp"
-                android:paddingTop="7dp"
-                android:paddingEnd="14dp"
-                android:paddingBottom="7dp"
-                android:textColor="@color/texte"
-                android:textSize="12sp"
-                android:visibility="gone" />
-
             <LinearLayout
                 android:id="@+id/boutons_flottants"
                 android:layout_width="wrap_content"

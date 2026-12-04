@@ -65,7 +65,6 @@ class CapturesTest {
         racine.findViewById<View>(R.id.ecran_lecture).visibility = View.VISIBLE
         racine.findViewById<TextView>(R.id.pilule_site).text = "comix.to"
         racine.findViewById<TextView>(R.id.pilule_titre).text = "Trapped on a Remote Island with the Male Leads – Chapter 1"
-        racine.findViewById<TextView>(R.id.puce_etat).apply { visibility = View.VISIBLE; text = "Traduction DeepL · 8 / 12 images" }
         racine.findViewById<View>(R.id.basculer).visibility = View.VISIBLE
         paparazzi.snapshot(racine)
     }
