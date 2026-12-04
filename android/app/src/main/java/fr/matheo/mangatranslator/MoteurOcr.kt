@@ -127,7 +127,22 @@ class MoteurOcr(private val stockage: Stockage, private val userAgent: String) {
 
     // ------------------------------------------------- 1. télécharger l'image
 
-    private fun telechargerImage(src: String, page: String): ByteArray {
+    /**
+     * Comme l'extension (dont le service worker n'envoie pas de Referer), on essaie
+     * d'abord sans Referer : certains hébergeurs refusent toute requête qui en a un
+     * (ex. comix.to → 403). D'autres l'exigent : nouvel essai avec, si refus.
+     */
+    private fun telechargerImage(src: String, page: String): ByteArray = try {
+        telechargerImage(src, page, avecReferer = false)
+    } catch (e: RefusSite) {
+        if (page.isEmpty()) throw e
+        telechargerImage(src, page, avecReferer = true)
+    }
+
+    /** 401 / 403 du site d'images : vaut la peine de réessayer autrement. */
+    private class RefusSite(statut: Int) : IOException("HTTP $statut")
+
+    private fun telechargerImage(src: String, page: String, avecReferer: Boolean): ByteArray {
         if (src.startsWith("data:")) {
             val virgule = src.indexOf(',')
             if (virgule < 0) throw ErreurOcr("data: URL invalide", true)
@@ -149,7 +164,7 @@ class MoteurOcr(private val stockage: Stockage, private val userAgent: String) {
             c.useCaches = true // HttpResponseCache installé par MainActivity
             c.setRequestProperty("User-Agent", userAgent)
             c.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
-            if (page.isNotEmpty()) c.setRequestProperty("Referer", page)
+            if (avecReferer) c.setRequestProperty("Referer", page)
             CookieManager.getInstance().getCookie(url)?.let { c.setRequestProperty("Cookie", it) }
             try {
                 val statut = c.responseCode
@@ -159,6 +174,7 @@ class MoteurOcr(private val stockage: Stockage, private val userAgent: String) {
                     continue
                 }
                 if (statut == 404 || statut == 410) throw ErreurOcr("Image introuvable ($statut)", true)
+                if (statut == 401 || statut == 403) throw RefusSite(statut)
                 if (statut !in 200..299) throw IOException("HTTP $statut")
                 val type = c.contentType ?: ""
                 if (type.isNotEmpty() && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) {
@@ -237,9 +253,15 @@ class MoteurOcr(private val stockage: Stockage, private val userAgent: String) {
             throw e
         } catch (e: Exception) {
             if (!src.startsWith("http")) throw ErreurOcr("Image illisible (${e.message})", true)
+            val raison = if (e is SocketTimeoutException) "délai dépassé" else e.message ?: e.toString()
             val corps = JSONObject().put("url", src)
             if (page.isNotEmpty()) corps.put("referer", page)
-            return appelServeur("/ocr", corps.toString().toByteArray(), "application/json")
+            return try {
+                appelServeur("/ocr", corps.toString().toByteArray(), "application/json")
+            } catch (e2: ErreurOcr) {
+                // Les deux essais ont échoué : on montre les deux raisons
+                throw ErreurOcr("image refusée — téléphone : $raison ; ${e2.message}", e2.definitive)
+            }
         }
         val (corps, type) = multipart(octets, "image")
         return appelServeur("/ocr", corps, type)

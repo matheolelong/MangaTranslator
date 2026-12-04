@@ -2,13 +2,12 @@ package fr.matheo.mangatranslator
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.HttpResponseCache
 import android.os.Bundle
-import android.text.InputType
+import android.util.Base64
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -19,14 +18,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
-import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.TextView
 import android.widget.Toast
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -50,6 +44,11 @@ class MainActivity : Activity() {
     private lateinit var pont: Pont
     private lateinit var traduction: Traduction
     private val erreursMontrees = HashSet<String>()
+    private lateinit var basculer: ImageButton
+    private var traductionsVisibles = true
+
+    /** Réglages au moment d'ouvrir l'écran de réglages : comparés au retour. */
+    private var avantReglages: Map<String, Any>? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,7 +81,7 @@ class MainActivity : Activity() {
             HttpResponseCache.install(File(cacheDir, "images"), 100L * 1024 * 1024)
         }
 
-        stockage = Stockage(this)
+        stockage = Stockage.get(this)
         traduction = Traduction()
         pont = Pont(stockage, MoteurOcr(stockage, page.settings.userAgentString), traduction, ::montrerErreur)
         brancherExtension()
@@ -99,12 +98,15 @@ class MainActivity : Activity() {
                 if (!adresse.hasFocus()) adresse.setText(url)
                 pont.urlPage = url
                 erreursMontrees.clear()
+                traductionsVisibles = true // content.js repart à zéro sur chaque page
+                majBasculer()
             }
 
             // Changement d'adresse sans rechargement (sites en JavaScript, history.pushState)
             override fun doUpdateVisitedHistory(view: WebView, url: String, recharge: Boolean) {
                 if (!adresse.hasFocus()) adresse.setText(url)
                 pont.urlPage = url
+                majBasculer()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -129,6 +131,12 @@ class MainActivity : Activity() {
 
         findViewById<ImageButton>(R.id.recharger).setOnClickListener { page.reload() }
         findViewById<ImageButton>(R.id.reglages).setOnClickListener { ouvrirReglages() }
+        basculer = findViewById(R.id.basculer)
+        basculer.setOnClickListener {
+            traductionsVisibles = !traductionsVisibles
+            pont.envoyerMessage(JSONObject().put("type", "basculer"))
+            majBasculer()
+        }
 
         when {
             savedInstanceState != null -> page.restoreState(savedInstanceState)
@@ -151,6 +159,8 @@ class MainActivity : Activity() {
         }
         fun asset(nom: String) = assets.open(nom).bufferedReader().use { it.readText() }
         val css = JSONObject.quote(asset("extension/content.css"))
+        // Comic Neue (libre, proche de Comic Sans MS) : chargée depuis l'app, pas depuis le réseau
+        val policeBD = assets.open(Stockage.FICHIER_COMIC).use { Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) }
         val script = """
 (() => {
   if (window.top !== window || window.__mtInjecte || !window.mtPont) return;
@@ -158,7 +168,16 @@ class MainActivity : Activity() {
   const pont = window.mtPont; // gardé tout de suite, avant que la page puisse y toucher
 ${asset("pont.js")}
   const chrome = mtCreerChrome(pont);
-  const lancer = () => {
+  const lancer = async () => {
+    try {
+      // Police ajoutée à partir d'octets : pas de téléchargement, pas bloquée par la CSP du site
+      const octets = Uint8Array.from(atob("$policeBD"), (c) => c.charCodeAt(0));
+      const face = new FontFace("${Stockage.POLICE_COMIC}", octets.buffer);
+      document.fonts.add(face);
+      await face.load(); // avant de mesurer la taille du texte des bulles
+    } catch (e) {
+      console.error("[MangaTranslator] police :", e);
+    }
     try {
       // Feuille construite : pas bloquée par la Content-Security-Policy du site
       const feuille = new CSSStyleSheet();
@@ -187,73 +206,34 @@ ${asset("extension/content.js")}
         if (erreursMontrees.add(texte)) Toast.makeText(this, "MangaTranslator : $texte", Toast.LENGTH_LONG).show()
     }
 
-    /** Réglages minimaux (l'écran complet viendra plus tard) : serveur, token, site activé. */
+    private fun domaineActuel() = Stockage.domaine(Uri.parse(pont.urlPage).host)
+
+    /** Bouton flottant : seulement sur les sites activés ; atténué quand les traductions sont cachées. */
+    private fun majBasculer() {
+        basculer.visibility = if (stockage.siteActif(domaineActuel())) View.VISIBLE else View.GONE
+        basculer.alpha = if (traductionsVisibles) 1f else 0.45f
+    }
+
+    private fun reglagesPourPage(): Map<String, Any> = mapOf(
+        "sites" to stockage.sites,
+        "moteur" to stockage.moteur,
+        "police" to stockage.police,
+    )
+
     private fun ouvrirReglages() {
-        val domaine = Stockage.domaine(Uri.parse(pont.urlPage).host)
-        val dp = resources.displayMetrics.density
-        fun titre(texte: String) = TextView(this).apply {
-            text = texte
-            setPadding(0, (12 * dp).toInt(), 0, 0)
+        avantReglages = reglagesPourPage()
+        startActivity(Intent(this, ReglagesActivity::class.java).putExtra(ReglagesActivity.EXTRA_DOMAINE, domaineActuel()))
+    }
+
+    /** Retour de l'écran de réglages : on prévient la page de ce qui a changé (chrome.storage.onChanged). */
+    private fun transmettreReglages() {
+        val avant = avantReglages ?: return
+        avantReglages = null
+        for ((cle, valeur) in reglagesPourPage()) {
+            if (avant[cle] == valeur) continue
+            pont.signalerChangement(cle, if (valeur is List<*>) JSONArray(valeur) else valeur)
         }
-        val serveur = EditText(this).apply {
-            setText(stockage.serveur)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            isSingleLine = true
-        }
-        val token = EditText(this).apply {
-            setText(stockage.token)
-            hint = "Le même que dans l'extension"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            isSingleLine = true
-        }
-        val moteurs = RadioGroup(this)
-        for ((cle, nom) in Stockage.MOTEURS) {
-            moteurs.addView(RadioButton(this).apply {
-                id = View.generateViewId()
-                text = nom
-                tag = cle
-                isChecked = cle == stockage.moteur
-            })
-        }
-        val actif = CheckBox(this).apply {
-            text = if (domaine.isEmpty()) "Ouvre d'abord un site" else "Traduire sur $domaine"
-            isChecked = stockage.siteActif(domaine)
-            isEnabled = domaine.isNotEmpty()
-        }
-        val boite = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding((22 * dp).toInt(), (4 * dp).toInt(), (22 * dp).toInt(), 0)
-            addView(titre("Serveur OCR"))
-            addView(serveur)
-            addView(titre("Token"))
-            addView(token)
-            addView(titre("Traduction"))
-            addView(moteurs)
-            addView(actif)
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Réglages")
-            .setView(boite)
-            .setPositiveButton("Enregistrer") { _, _ ->
-                stockage.ecrire(
-                    mapOf(
-                        "serveur" to serveur.text.toString().trim().trimEnd('/'),
-                        "token" to token.text.toString().trim(),
-                    )
-                )
-                val moteur = moteurs.findViewById<RadioButton>(moteurs.checkedRadioButtonId)?.tag as? String
-                if (moteur != null && moteur != stockage.moteur) {
-                    stockage.ecrire("moteur", moteur)
-                    pont.signalerChangement("moteur", moteur) // pour les prochaines images
-                }
-                if (domaine.isNotEmpty() && actif.isChecked != stockage.siteActif(domaine)) {
-                    val sites = JSONArray(stockage.sites.filter { it != domaine } + (if (actif.isChecked) listOf(domaine) else emptyList()))
-                    stockage.ecrire("sites", sites)
-                    pont.signalerChangement("sites", sites) // content.js s'active / se désactive aussitôt
-                }
-            }
-            .setNegativeButton("Annuler", null)
-            .show()
+        majBasculer()
     }
 
     /** Transforme ce qui a été tapé en adresse : ajoute https:// si besoin. */
@@ -299,6 +279,7 @@ ${asset("extension/content.js")}
     override fun onResume() {
         super.onResume()
         page.onResume()
+        transmettreReglages()
     }
 
     override fun onDestroy() {

@@ -56,9 +56,27 @@
         android:progressTint="#E8A33D"
         android:visibility="gone" />
 
-    <WebView
-        android:id="@+id/page"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/page"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- Montrer / cacher les traductions (comme Alt+T dans l'extension) -->
+        <ImageButton
+            android:id="@+id/basculer"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="16dp"
+            android:background="@drawable/rond"
+            android:contentDescription="Montrer / cacher les traductions"
+            android:elevation="6dp"
+            android:src="@android:drawable/ic_menu_view"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>

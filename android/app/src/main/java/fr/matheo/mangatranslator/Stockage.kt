@@ -12,7 +12,7 @@ import org.json.JSONObject
  * Contient les réglages (serveur, token, sites…) et les caches (ocr:…, tr:…).
  * Utilisable depuis n'importe quel fil.
  */
-class Stockage(context: Context) : SQLiteOpenHelper(context, "stockage.db", null, 1) {
+class Stockage private constructor(context: Context) : SQLiteOpenHelper(context, "stockage.db", null, 1) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, t INTEGER NOT NULL)")
@@ -49,6 +49,9 @@ class Stockage(context: Context) : SQLiteOpenHelper(context, "stockage.db", null
 
     fun ecrire(cle: String, valeur: Any?) = ecrire(mapOf(cle to valeur))
 
+    /** Supprime les résultats d'OCR et les traductions gardés ; renvoie le nombre d'entrées. */
+    fun viderCache(): Int = writableDatabase.delete("kv", "k LIKE 'ocr:%' OR k LIKE 'tr:%'", null)
+
     // ------------------------------------------------------------ réglages
 
     val serveur: String
@@ -67,9 +70,37 @@ class Stockage(context: Context) : SQLiteOpenHelper(context, "stockage.db", null
     val moteur: String
         get() = (lire("moteur") as? String)?.takeIf { it in MOTEURS } ?: "deepl"
 
+    /** Clé de POLICES ; Comic Neue par défaut (Comic Sans MS dans l'extension). */
+    val police: String
+        get() = (lire("police") as? String)?.takeIf { it in POLICES } ?: POLICE_COMIC
+
     fun siteActif(domaine: String) = domaine.isNotEmpty() && domaine in sites
 
     companion object {
+        @Volatile private var instance: Stockage? = null
+
+        /** Une seule base partagée par l'appli (navigateur et écran de réglages). */
+        fun get(context: Context): Stockage = instance ?: synchronized(this) {
+            instance ?: Stockage(context.applicationContext).also { instance = it }
+        }
+
+        /**
+         * Polices des traductions. Celles de l'extension (Comic Sans MS…) n'existent pas
+         * sur Android : Comic Neue est fournie par l'app (assets/polices, licence OFL),
+         * les autres sont les familles du système, reconnues aussi par la WebView.
+         */
+        const val POLICE_COMIC = "Comic Neue"
+        const val FICHIER_COMIC = "polices/ComicNeue-Bold.ttf"
+
+        val POLICES = linkedMapOf(
+            POLICE_COMIC to "Comic Neue (comme Comic Sans MS)",
+            "casual" to "Style BD (Coming Soon)",
+            "sans-serif" to "Roboto",
+            "sans-serif-condensed" to "Roboto condensée",
+            "serif" to "Avec empattements",
+            "monospace" to "Machine à écrire",
+        )
+
         const val SERVEUR_DEFAUT = "https://matheolelong.ddns.net:8081/manga"
 
         /**

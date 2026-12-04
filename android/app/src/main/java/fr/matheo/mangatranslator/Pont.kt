@@ -120,6 +120,7 @@ class Pont(
         }
         // Moteur de traduction : DeepL par défaut dans l'app (voir Stockage.MOTEURS)
         if ("moteur" in liste) res.put("moteur", stockage.moteur)
+        if ("police" in liste) res.put("police", stockage.police)
         return res
     }
 
