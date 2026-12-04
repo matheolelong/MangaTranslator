@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thème sombre, accent ambré (maquette validée le 04/12) -->
+    <color name="fond">#121212</color>
+    <color name="fond_noir">#0B0B0B</color>
+    <color name="carte">#1E1E1E</color>
+    <color name="carte_claire">#2A2A2A</color>
+    <color name="champ">#262626</color>
+    <color name="bordure">#3E3E3E</color>
+    <color name="ambre">#F5A524</color>
+    <color name="ambre_fonce">#3A2A12</color>
+    <color name="texte">#FFFFFF</color>
+    <color name="texte_doux">#B3B3B3</color>
+    <color name="vert_fond">#16241B</color>
+    <color name="vert_texte">#B7F0C9</color>
+    <color name="rouge_fond">#2A1616</color>
+    <color name="rouge_texte">#FCA5A5</color>
+</resources>

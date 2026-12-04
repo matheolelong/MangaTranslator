@@ -1,99 +1,377 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Deux écrans dans la même activité : l'accueil et la lecture (la WebView reste
+     chargée quand on revient à l'accueil). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
-    android:orientation="vertical">
+    android:background="@color/fond">
 
+    <!-- =========================================================== LECTURE -->
     <LinearLayout
-        android:id="@+id/barre"
+        android:id="@+id/ecran_lecture"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#1E1E1E"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="6dp">
+        android:layout_height="match_parent"
+        android:background="@color/fond_noir"
+        android:orientation="vertical"
+        android:visibility="gone">
 
-        <EditText
-            android:id="@+id/adresse"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_weight="1"
-            android:background="#2E2E2E"
-            android:hint="Adresse du site (ex. asuracomic.net)"
-            android:imeOptions="actionGo"
-            android:importantForAutofill="no"
-            android:inputType="textUri"
-            android:paddingHorizontal="12dp"
-            android:selectAllOnFocus="true"
-            android:singleLine="true"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#888888"
-            android:textSize="15sp" />
+        <LinearLayout
+            android:id="@+id/barre"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/fond"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="8dp">
 
-        <ImageButton
-            android:id="@+id/favoris"
-            android:layout_width="40dp"
-            android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Favoris"
-            android:src="@drawable/etoile_vide" />
+            <ImageButton
+                android:id="@+id/vers_accueil"
+                style="@style/BoutonIcone"
+                android:contentDescription="Accueil"
+                android:src="@drawable/ic_retour" />
 
-        <ImageButton
-            android:id="@+id/plein_ecran"
-            android:layout_width="40dp"
-            android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Plein écran"
-            android:src="@drawable/plein_ecran" />
+            <!-- Pilule d'adresse : nom du site + titre ; un appui permet de taper une adresse -->
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:background="@drawable/pilule_champ">
 
-        <ImageButton
-            android:id="@+id/recharger"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Recharger"
-            android:src="@android:drawable/ic_popup_sync" />
+                <LinearLayout
+                    android:id="@+id/pilule"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp">
 
-        <ImageButton
-            android:id="@+id/reglages"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Réglages"
-            android:src="@android:drawable/ic_menu_manage" />
+                    <ImageView
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_cadenas" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/pilule_site"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins_semibold"
+                            android:includeFontPadding="false"
+                            android:singleLine="true"
+                            android:textColor="@color/texte"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/pilule_titre"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="1dp"
+                            android:ellipsize="end"
+                            android:includeFontPadding="false"
+                            android:singleLine="true"
+                            android:textColor="@color/texte_doux"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <EditText
+                    android:id="@+id/adresse"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@null"
+                    android:hint="Adresse du site"
+                    android:imeOptions="actionGo"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:selectAllOnFocus="true"
+                    android:singleLine="true"
+                    android:textColor="@color/texte"
+                    android:textColorHint="@color/texte_doux"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/favoris"
+                style="@style/BoutonIcone"
+                android:contentDescription="Favoris"
+                android:src="@drawable/ic_etoile" />
+
+            <ImageButton
+                android:id="@+id/menu"
+                style="@style/BoutonIcone"
+                android:contentDescription="Plus d'options"
+                android:src="@drawable/ic_plus_options" />
+        </LinearLayout>
+
+        <!-- Chargement de la page, puis avancement de la lecture -->
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progression"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            app:indicatorColor="@color/ambre"
+            app:trackColor="@color/champ"
+            app:trackCornerRadius="0dp"
+            app:trackThickness="3dp" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <WebView
+                android:id="@+id/page"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <!-- « Traduction DeepL · 8 / 12 images » -->
+            <TextView
+                android:id="@+id/puce_etat"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/puce_etat"
+                android:drawablePadding="8dp"
+                android:fontFamily="@font/poppins_medium"
+                android:paddingStart="14dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="7dp"
+                android:textColor="@color/texte"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/boutons_flottants"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="16dp"
+                android:gravity="end"
+                android:orientation="vertical">
+
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/plein_ecran"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:contentDescription="Plein écran"
+                    android:src="@drawable/ic_plein_ecran"
+                    app:backgroundTint="#EB262626"
+                    app:fabSize="mini"
+                    app:shapeAppearanceOverlay="@style/FormeRonde"
+                    app:tint="@color/texte" />
+
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/basculer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="Cacher les traductions"
+                    android:src="@drawable/ic_oeil"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/ambre"
+                    app:shapeAppearanceOverlay="@style/FormeRonde"
+                    app:tint="@color/fond" />
+            </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 
-    <ProgressBar
-        android:id="@+id/progression"
-        style="@android:style/Widget.Material.ProgressBar.Horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:max="100"
-        android:progressTint="#E8A33D"
-        android:visibility="gone" />
-
+    <!-- =========================================================== ACCUEIL -->
     <FrameLayout
+        android:id="@+id/ecran_accueil"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="match_parent">
 
-        <WebView
-            android:id="@+id/page"
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/defilement_accueil"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:background="@drawable/fond_accueil"
+            android:clipToPadding="false"
+            android:paddingBottom="88dp">
 
-        <!-- Montrer / cacher les traductions (comme Alt+T dans l'extension) -->
-        <ImageButton
-            android:id="@+id/basculer"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="16dp"
-            android:background="@drawable/rond"
-            android:contentDescription="Montrer / cacher les traductions"
-            android:elevation="6dp"
-            android:src="@android:drawable/ic_menu_view"
-            android:visibility="gone" />
+            <LinearLayout
+                android:id="@+id/contenu_accueil"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingTop="16dp"
+                android:paddingEnd="20dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/logo"
+                        android:fontFamily="@font/poppins_bold"
+                        android:gravity="center"
+                        android:importantForAccessibility="no"
+                        android:text="MT"
+                        android:textColor="@color/fond"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/salutation"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/poppins_bold"
+                        android:textColor="@color/texte"
+                        android:textSize="22sp" />
+
+                    <ImageButton
+                        android:id="@+id/reglages_accueil"
+                        style="@style/BoutonIcone"
+                        android:contentDescription="Réglages"
+                        android:src="@drawable/ic_reglages" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="22dp"
+                    android:background="@drawable/pilule_blanche"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_lien" />
+
+                    <EditText
+                        android:id="@+id/adresse_accueil"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:fontFamily="@font/poppins_medium"
+                        android:hint="Adresse d'un site de scans"
+                        android:imeOptions="actionGo"
+                        android:importantForAutofill="no"
+                        android:inputType="textUri"
+                        android:singleLine="true"
+                        android:textColor="@color/fond"
+                        android:textColorHint="#6B6B6B"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <!-- Tuiles des favoris (2 colonnes), remplies par le code -->
+                <LinearLayout
+                    android:id="@+id/grille_favoris"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:id="@+id/titre_reprendre"
+                    style="@style/TitreSection"
+                    android:layout_marginTop="26dp"
+                    android:text="Reprendre la lecture" />
+
+                <FrameLayout
+                    android:id="@+id/carte_reprendre"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" />
+
+                <TextView
+                    android:id="@+id/titre_recents"
+                    style="@style/TitreSection"
+                    android:layout_marginTop="26dp"
+                    android:text="Récemment ouverts" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="-20dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginEnd="-20dp"
+                    android:clipToPadding="false"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="20dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/liste_recents"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <TextView
+                    android:id="@+id/accueil_vide"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="28dp"
+                    android:gravity="center"
+                    android:lineSpacingExtra="4dp"
+                    android:text="Tape l'adresse d'un site de scans pour commencer.\nAjoute-le ensuite à tes favoris avec l'étoile ★."
+                    android:textColor="@color/texte_doux"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <!-- Barre de navigation du bas -->
+        <LinearLayout
+            android:id="@+id/nav_bas"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:background="@drawable/fond_barre_nav"
+            android:orientation="horizontal"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp">
+
+            <TextView
+                android:id="@+id/nav_accueil"
+                style="@style/OngletNav"
+                android:drawableTop="@drawable/ic_accueil"
+                android:fontFamily="@font/poppins_semibold"
+                android:text="Accueil"
+                android:textColor="@color/texte" />
+
+            <TextView
+                android:id="@+id/nav_lecture"
+                style="@style/OngletNav"
+                android:drawableTop="@drawable/ic_lecture"
+                android:text="Lecture" />
+
+            <TextView
+                android:id="@+id/nav_favoris"
+                style="@style/OngletNav"
+                android:drawableTop="@drawable/ic_etoile"
+                android:text="Favoris" />
+        </LinearLayout>
     </FrameLayout>
-</LinearLayout>
+</FrameLayout>

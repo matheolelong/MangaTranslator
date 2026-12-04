@@ -62,6 +62,9 @@ tasks.named("preBuild") { dependsOn(copierExtension) }
 dependencies {
     // addWebMessageListener / addDocumentStartJavaScript
     implementation("androidx.webkit:webkit:1.12.1")
+    // Composants modernes (Material 3) : boutons, interrupteurs, feuilles du bas…
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.google.android.material:material:1.12.0")
     // Traduction anglais → français sur le téléphone (remplace l'API Translator de Chrome)
     implementation("com.google.mlkit:translate:17.0.3")
 }

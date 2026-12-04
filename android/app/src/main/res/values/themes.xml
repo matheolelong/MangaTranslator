@@ -1,26 +1,111 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MangaTranslator" parent="android:Theme.Material.NoActionBar">
-        <item name="android:colorPrimary">#1E1E1E</item>
-        <item name="android:colorAccent">#E8A33D</item>
-        <item name="android:statusBarColor">#1E1E1E</item>
-        <item name="android:windowBackground">@android:color/black</item>
+    <!-- Material 3 sombre, accent ambré, police Poppins -->
+    <style name="Theme.MangaTranslator" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/ambre</item>
+        <item name="colorOnPrimary">@color/fond</item>
+        <item name="colorPrimaryContainer">@color/ambre_fonce</item>
+        <item name="colorOnPrimaryContainer">@color/ambre</item>
+        <item name="colorSecondary">@color/ambre</item>
+        <item name="colorOnSecondary">@color/fond</item>
+        <item name="colorSecondaryContainer">@color/carte_claire</item>
+        <item name="colorOnSecondaryContainer">@color/texte</item>
+        <item name="android:colorBackground">@color/fond</item>
+        <item name="colorSurface">@color/fond</item>
+        <item name="colorOnSurface">@color/texte</item>
+        <item name="colorOnSurfaceVariant">@color/texte_doux</item>
+        <item name="colorSurfaceContainerLow">@color/carte</item>
+        <item name="colorSurfaceContainer">@color/carte</item>
+        <item name="colorSurfaceContainerHigh">@color/carte_claire</item>
+        <item name="colorOutline">@color/bordure</item>
+        <item name="colorOutlineVariant">@color/carte_claire</item>
+        <item name="android:windowBackground">@color/fond</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+        <item name="bottomSheetDialogTheme">@style/FeuilleBas</item>
+        <item name="materialAlertDialogTheme">@style/Dialogue</item>
     </style>
 
+    <style name="FeuilleBas" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/FeuilleBas.Forme</item>
+        <item name="android:navigationBarColor">@color/carte</item>
+    </style>
+
+    <style name="FeuilleBas.Forme" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/carte</item>
+        <item name="shapeAppearance">@style/FormeHautArrondi</item>
+    </style>
+
+    <style name="FormeHautArrondi" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">24dp</item>
+        <item name="cornerSizeTopRight">24dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <style name="Dialogue" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/carte</item>
+        <item name="colorSurfaceContainerHigh">@color/carte</item>
+        <item name="android:fontFamily">@font/poppins</item>
+    </style>
+
+    <!-- Titres de section (« TRADUCTION », « SERVEUR »…) -->
     <style name="Etiquette">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">18dp</item>
-        <item name="android:textColor">#E8A33D</item>
+        <item name="android:layout_marginTop">22dp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="android:textColor">@color/texte_doux</item>
         <item name="android:textSize">13sp</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:fontFamily">@font/poppins_semibold</item>
     </style>
 
     <style name="Info">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">4dp</item>
-        <item name="android:textColor">#999999</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:textColor">@color/texte_doux</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="TitreSection">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/texte</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">@font/poppins_bold</item>
+    </style>
+
+    <!-- Bouton icône rond de 44 dp (zone tactile) -->
+    <style name="BoutonIcone">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+    </style>
+
+    <style name="FormeRonde" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <!-- Onglet de la barre du bas : icône au-dessus du texte -->
+    <style name="OngletNav">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:drawablePadding">4dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:textColor">@color/texte_doux</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:fontFamily">@font/poppins_medium</item>
     </style>
 </resources>

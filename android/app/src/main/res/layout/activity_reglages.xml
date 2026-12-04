@@ -1,173 +1,309 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/racine"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#181818"
-    android:fitsSystemWindows="true">
+    android:background="@color/fond"
+    android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/entete"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="20dp">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="8dp">
+
+        <ImageButton
+            android:id="@+id/retour"
+            style="@style/BoutonIcone"
+            android:contentDescription="Retour"
+            android:src="@drawable/ic_retour" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
+            android:layout_marginStart="4dp"
+            android:fontFamily="@font/poppins_bold"
             android:text="Réglages"
-            android:textColor="#FFFFFF"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textColor="@color/texte"
+            android:textSize="24sp" />
+    </LinearLayout>
 
-        <!-- Site actuel -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/defilement"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#242424"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:padding="12dp">
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="32dp">
+
+            <!-- Site actuel -->
+            <LinearLayout
+                android:id="@+id/carte_site"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/fond_carte_site"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <TextView
+                    android:id="@+id/site_initiale"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/carte_petite"
+                    android:fontFamily="@font/poppins_bold"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:textColor="@color/texte"
+                    android:textSize="20sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/site_nom"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/poppins_semibold"
+                        android:textColor="@color/texte"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/site_info"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/texte_doux"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/site_actif"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="Traduire sur ce site" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Etiquette"
+                android:text="Traduction" />
+
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/moteurs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:selectionRequired="true"
+                app:singleSelection="true" />
+
+            <TextView
+                android:id="@+id/moteur_info"
+                style="@style/Info"
+                android:visibility="gone" />
+
+            <TextView
+                style="@style/Etiquette"
+                android:text="Police des bulles" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/polices"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:chipSpacingHorizontal="8dp"
+                app:selectionRequired="true"
+                app:singleSelection="true" />
+
+            <TextView
+                style="@style/Etiquette"
+                android:text="Serveur" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:background="@drawable/carte"
                 android:orientation="vertical">
 
                 <TextView
-                    style="@style/Etiquette"
-                    android:layout_marginTop="0dp"
-                    android:text="Site actuel" />
-
-                <TextView
-                    android:id="@+id/site_nom"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp" />
+                    android:layout_marginStart="14dp"
+                    android:layout_marginTop="12dp"
+                    android:labelFor="@+id/serveur"
+                    android:text="Adresse"
+                    android:textColor="@color/texte_doux"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/serveur"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@null"
+                    android:fontFamily="@font/poppins_medium"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri"
+                    android:paddingStart="14dp"
+                    android:paddingTop="2dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="12dp"
+                    android:singleLine="true"
+                    android:textColor="@color/texte"
+                    android:textSize="14sp" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/carte_claire" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_marginTop="12dp"
+                            android:labelFor="@+id/token"
+                            android:text="Token"
+                            android:textColor="@color/texte_doux"
+                            android:textSize="12sp" />
+
+                        <EditText
+                            android:id="@+id/token"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@null"
+                            android:fontFamily="@font/poppins_medium"
+                            android:hint="Le même que dans l'extension"
+                            android:importantForAutofill="no"
+                            android:inputType="textPassword"
+                            android:paddingStart="14dp"
+                            android:paddingTop="2dp"
+                            android:paddingEnd="14dp"
+                            android:paddingBottom="12dp"
+                            android:singleLine="true"
+                            android:textColor="@color/texte"
+                            android:textColorHint="#6B6B6B"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <ImageButton
+                        android:id="@+id/token_voir"
+                        style="@style/BoutonIcone"
+                        android:layout_marginEnd="6dp"
+                        android:contentDescription="Afficher / masquer le token"
+                        android:src="@drawable/ic_oeil"
+                        android:tint="@color/texte_doux" />
+                </LinearLayout>
             </LinearLayout>
 
-            <Button
-                android:id="@+id/site_bouton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/site_info"
-            style="@style/Info" />
-
-        <TextView
-            style="@style/Etiquette"
-            android:text="URL du serveur" />
-
-        <EditText
-            android:id="@+id/serveur"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:importantForAutofill="no"
-            android:inputType="textUri"
-            android:singleLine="true" />
-
-        <TextView
-            style="@style/Etiquette"
-            android:text="Token" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <EditText
-                android:id="@+id/token"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="Le même que dans l'extension"
-                android:importantForAutofill="no"
-                android:inputType="textPassword"
-                android:singleLine="true" />
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
 
-            <ImageButton
-                android:id="@+id/token_voir"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Afficher / masquer le token"
-                android:src="@android:drawable/ic_menu_view" />
-        </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/tester"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/texte"
+                    android:fontFamily="@font/poppins_bold"
+                    android:text="Tester la connexion"
+                    android:textAllCaps="false"
+                    android:textColor="@color/fond"
+                    android:textSize="14sp" />
 
-        <TextView
-            style="@style/Etiquette"
-            android:text="Moteur de traduction" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/vider"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="@font/poppins_semibold"
+                    android:text="Vider le cache"
+                    android:textAllCaps="false"
+                    android:textColor="@color/texte"
+                    android:textSize="14sp"
+                    app:strokeColor="#535353" />
+            </LinearLayout>
 
-        <RadioGroup
-            android:id="@+id/moteurs"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <TextView
-            android:id="@+id/moteur_info"
-            style="@style/Info" />
-
-        <TextView
-            style="@style/Etiquette"
-            android:text="Police des traductions" />
-
-        <RadioGroup
-            android:id="@+id/polices"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <TextView
-            style="@style/Etiquette"
-            android:text="Navigation" />
-
-        <CheckBox
-            android:id="@+id/bloquer_pubs"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Bloquer les pubs" />
-
-        <TextView
-            style="@style/Info"
-            android:text="Liste publique de serveurs publicitaires (pgl.yoyo.org), mise à jour chaque semaine. À décocher si un site ne marche plus." />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/tester"
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/resultat"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Tester la connexion" />
+                android:layout_marginTop="12dp"
+                android:lineSpacingExtra="4dp"
+                android:padding="14dp"
+                android:textIsSelectable="true"
+                android:textSize="13sp"
+                android:visibility="gone" />
 
-            <Button
-                android:id="@+id/vider"
-                android:layout_width="0dp"
+            <TextView
+                style="@style/Etiquette"
+                android:text="Navigation" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Vider le cache" />
+                android:background="@drawable/carte"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/poppins_semibold"
+                        android:text="Bloquer les pubs"
+                        android:textColor="@color/texte"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/pubs_info"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Liste publique pgl.yoyo.org · mise à jour chaque semaine"
+                        android:textColor="@color/texte_doux"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/bloquer_pubs"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="Bloquer les pubs" />
+            </LinearLayout>
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/resultat"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:textColor="#DDDDDD"
-            android:textIsSelectable="true"
-            android:textSize="14sp" />
-
-        <TextView
-            style="@style/Info"
-            android:layout_marginTop="20dp"
-            android:text="Bouton rond en bas à droite de la page : montrer / cacher les traductions." />
-    </LinearLayout>
-</ScrollView>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

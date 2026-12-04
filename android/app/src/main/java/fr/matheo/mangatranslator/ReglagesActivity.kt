@@ -1,29 +1,38 @@
 package fr.matheo.mangatranslator
 
-import android.app.Activity
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.materialswitch.MaterialSwitch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.math.roundToInt
 
 /**
- * Équivalent du popup de l'extension : site actuel, serveur, token, moteur,
- * police, test de connexion, cache. Les changements sont transmis à la page
+ * Équivalent du popup de l'extension : site actuel, moteur, police, serveur,
+ * token, test de connexion, cache, pubs. Les changements sont transmis à la page
  * par MainActivity au retour (onResume).
  */
-class ReglagesActivity : Activity() {
+class ReglagesActivity : AppCompatActivity() {
 
     private lateinit var stockage: Stockage
     private lateinit var serveur: EditText
@@ -34,9 +43,21 @@ class ReglagesActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_reglages)
         stockage = Stockage.get(this)
         domaine = intent.getStringExtra(EXTRA_DOMAINE) ?: ""
+
+        val dp = resources.displayMetrics.density
+        val entete = findViewById<View>(R.id.entete)
+        val defilement = findViewById<View>(R.id.defilement)
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.racine)) { _, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            entete.updatePadding(top = (4 * dp).roundToInt() + b.top)
+            defilement.updatePadding(bottom = b.bottom)
+            insets
+        }
+        findViewById<View>(R.id.retour).setOnClickListener { finish() }
 
         serveur = findViewById(R.id.serveur)
         token = findViewById(R.id.token)
@@ -50,19 +71,14 @@ class ReglagesActivity : Activity() {
             tokenVisible = !tokenVisible
             token.inputType = InputType.TYPE_CLASS_TEXT or
                 if (tokenVisible) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD
+            token.typeface = ResourcesPoppins.moyenne(this)
             token.setSelection(token.text.length)
         }
 
-        choix(findViewById(R.id.moteurs), Stockage.MOTEURS, stockage.moteur, police = false) {
-            stockage.ecrire("moteur", it)
-            findViewById<TextView>(R.id.moteur_info).text =
-                "S'applique aux prochaines images (recharge la page pour tout retraduire)."
-        }
-        choix(findViewById(R.id.polices), Stockage.POLICES, stockage.police, police = true) {
-            stockage.ecrire("police", it)
-        }
+        initMoteurs()
+        initPolices()
 
-        findViewById<CheckBox>(R.id.bloquer_pubs).apply {
+        findViewById<MaterialSwitch>(R.id.bloquer_pubs).apply {
             isChecked = stockage.bloquerPubs
             setOnCheckedChangeListener { _, oui -> stockage.ecrire("bloquerPubs", oui) }
         }
@@ -70,8 +86,7 @@ class ReglagesActivity : Activity() {
         findViewById<Button>(R.id.tester).setOnClickListener { tester(it as Button) }
         findViewById<Button>(R.id.vider).setOnClickListener {
             val n = stockage.viderCache()
-            resultat.setTextColor(VERT)
-            resultat.text = "Cache vidé ($n entrée${if (n > 1) "s" else ""})."
+            afficherResultat("Cache vidé ($n entrée${if (n > 1) "s" else ""}).", ok = true)
         }
     }
 
@@ -94,51 +109,109 @@ class ReglagesActivity : Activity() {
 
     private fun initSite() {
         val nom = findViewById<TextView>(R.id.site_nom)
-        val bouton = findViewById<Button>(R.id.site_bouton)
         val info = findViewById<TextView>(R.id.site_info)
+        val interrupteur = findViewById<MaterialSwitch>(R.id.site_actif)
+        val initiale = findViewById<TextView>(R.id.site_initiale)
         if (domaine.isEmpty()) {
             nom.text = "Aucune page ouverte"
-            bouton.visibility = View.GONE
+            info.text = "Ouvre un site pour y activer la traduction"
+            interrupteur.visibility = View.GONE
+            initiale.text = "?"
             return
         }
         nom.text = domaine
+        initiale.text = Bibliotheque.initiale(domaine)
+        initiale.background.mutate().setTint(Bibliotheque.couleur(domaine))
         fun maj() {
-            bouton.text = if (stockage.siteActif(domaine)) "Désactiver" else "Activer"
+            info.text = if (stockage.siteActif(domaine)) "Traduction activée sur ce site" else "Traduction désactivée sur ce site"
         }
+        interrupteur.isChecked = stockage.siteActif(domaine)
         maj()
-        bouton.setOnClickListener {
-            val actif = !stockage.siteActif(domaine)
+        interrupteur.setOnCheckedChangeListener { _, actif ->
             val sites = stockage.sites.filter { it != domaine } + (if (actif) listOf(domaine) else emptyList())
             stockage.ecrire("sites", JSONArray(sites))
             maj()
-            info.text = if (actif) "Activé : la traduction démarre en revenant sur la page."
-            else "Désactivé : les traductions sont retirées de la page."
         }
     }
 
     // ------------------------------------------------------- listes de choix
 
-    private fun choix(
-        groupe: RadioGroup,
-        options: Map<String, String>,
-        actuel: String,
-        police: Boolean,
-        surChoix: (String) -> Unit,
-    ) {
-        for ((cle, nom) in options) {
-            groupe.addView(RadioButton(this).apply {
+    /** Sélecteur DeepL / Google (boutons collés). */
+    private fun initMoteurs() {
+        val groupe = findViewById<MaterialButtonToggleGroup>(R.id.moteurs)
+        val noms = mapOf("deepl" to "DeepL", "chrome" to "Google hors ligne")
+        val ambre = ContextCompat.getColor(this, R.color.ambre)
+        val fond = ContextCompat.getColor(this, R.color.fond)
+        val blanc = ContextCompat.getColor(this, R.color.texte)
+        val carte = ContextCompat.getColor(this, R.color.carte)
+        val etats = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        for (cle in Stockage.MOTEURS.keys) {
+            val b = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 id = View.generateViewId()
-                text = nom
+                text = noms[cle] ?: cle
                 tag = cle
-                isChecked = cle == actuel
-                if (police) { // aperçu de la police
-                    typeface = if (cle == Stockage.POLICE_COMIC) Typeface.createFromAsset(assets, Stockage.FICHIER_COMIC)
-                    else Typeface.create(cle, Typeface.NORMAL)
-                }
-            })
+                isAllCaps = false
+                typeface = ResourcesPoppins.demiGras(this@ReglagesActivity)
+                backgroundTintList = ColorStateList(etats, intArrayOf(ambre, carte))
+                setTextColor(ColorStateList(etats, intArrayOf(fond, blanc)))
+                strokeWidth = 0
+                insetTop = 0
+                insetBottom = 0
+                minHeight = (48 * resources.displayMetrics.density).roundToInt()
+            }
+            groupe.addView(b, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (cle == stockage.moteur) groupe.check(b.id)
         }
-        groupe.setOnCheckedChangeListener { g, id ->
-            (g.findViewById<RadioButton>(id)?.tag as? String)?.let(surChoix)
+        groupe.addOnButtonCheckedListener { g, id, coche ->
+            if (!coche) return@addOnButtonCheckedListener
+            val cle = g.findViewById<View>(id)?.tag as? String ?: return@addOnButtonCheckedListener
+            if (cle == stockage.moteur) return@addOnButtonCheckedListener
+            stockage.ecrire("moteur", cle)
+            findViewById<TextView>(R.id.moteur_info).apply {
+                visibility = View.VISIBLE
+                text = "S'applique aux prochaines images (recharge la page pour tout retraduire)."
+            }
+        }
+    }
+
+    /** Pastilles des polices, chacune écrite dans sa police. */
+    private fun initPolices() {
+        val groupe = findViewById<ChipGroup>(R.id.polices)
+        val blanc = ContextCompat.getColor(this, R.color.texte)
+        val fond = ContextCompat.getColor(this, R.color.fond)
+        val bordure = ContextCompat.getColor(this, R.color.bordure)
+        val etats = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        for ((cle, nom) in Stockage.POLICES) {
+            val puce = Chip(this).apply {
+                id = View.generateViewId()
+                text = nom.substringBefore(" (")
+                tag = cle
+                isCheckable = true
+                isCheckedIconVisible = false
+                typeface = if (cle == Stockage.POLICE_COMIC) Typeface.createFromAsset(assets, Stockage.FICHIER_COMIC)
+                else Typeface.create(cle, Typeface.NORMAL)
+                textSize = 14f
+                chipBackgroundColor = ColorStateList(etats, intArrayOf(blanc, android.graphics.Color.TRANSPARENT))
+                setTextColor(ColorStateList(etats, intArrayOf(fond, blanc)))
+                chipStrokeColor = ColorStateList(etats, intArrayOf(blanc, bordure))
+                chipStrokeWidth = resources.displayMetrics.density
+                chipMinHeight = 40 * resources.displayMetrics.density
+                isChecked = cle == stockage.police
+            }
+            groupe.addView(puce)
+        }
+        groupe.setOnCheckedStateChangeListener { g, ids ->
+            val cle = ids.firstOrNull()?.let { g.findViewById<View>(it)?.tag as? String } ?: return@setOnCheckedStateChangeListener
+            stockage.ecrire("police", cle)
+        }
+    }
+
+    private fun afficherResultat(texte: String, ok: Boolean) {
+        resultat.visibility = View.VISIBLE
+        resultat.text = texte
+        resultat.setTextColor(ContextCompat.getColor(this, if (ok) R.color.vert_texte else R.color.rouge_texte))
+        resultat.background = ContextCompat.getDrawable(this, R.drawable.carte)?.mutate()?.apply {
+            setTint(ContextCompat.getColor(this@ReglagesActivity, if (ok) R.color.vert_fond else R.color.rouge_fond))
         }
     }
 
@@ -147,7 +220,9 @@ class ReglagesActivity : Activity() {
     private fun tester(bouton: Button) {
         enregistrerChamps()
         bouton.isEnabled = false
-        resultat.setTextColor(GRIS)
+        resultat.visibility = View.VISIBLE
+        resultat.background = null
+        resultat.setTextColor(ContextCompat.getColor(this, R.color.texte_doux))
         resultat.text = "Test en cours…"
         val base = stockage.serveur
         val cle = stockage.token
@@ -190,8 +265,7 @@ class ReglagesActivity : Activity() {
                 lignes += "✘ " + (e.message ?: e.toString())
             }
             runOnUiThread {
-                resultat.setTextColor(if (ok) VERT else ROUGE)
-                resultat.text = lignes.joinToString("\n")
+                afficherResultat(lignes.joinToString("\n"), ok)
                 bouton.isEnabled = true
             }
         }.start()
@@ -223,8 +297,5 @@ class ReglagesActivity : Activity() {
 
     companion object {
         const val EXTRA_DOMAINE = "domaine"
-        private const val VERT = 0xFF86EFAC.toInt()
-        private const val ROUGE = 0xFFFCA5A5.toInt()
-        private const val GRIS = 0xFFBBBBBB.toInt()
     }
 }
