@@ -27,6 +27,12 @@ class BloqueurPubs(context: Context) {
         }
     }
 
+    /** « chapitre.site.com » et « site.com » → même site (deux derniers éléments du nom). */
+    fun memeSite(a: String?, b: String?): Boolean {
+        fun racine(h: String?) = (h ?: "").lowercase().split('.').takeLast(2).joinToString(".")
+        return racine(a).isNotEmpty() && racine(a) == racine(b)
+    }
+
     /** Appelée pour chaque requête de la page (hors du fil principal). */
     fun bloque(hote: String?): Boolean {
         if (!actif || hote.isNullOrEmpty()) return false
@@ -81,6 +87,9 @@ class BloqueurPubs(context: Context) {
             "propellerclick.com", "admaven.com", "ad-maven.com", "adcash.com", "galaksion.com",
             "highperformanceformat.com", "profitablegatecpm.com", "effectivegatecpm.com",
             "pushub.net", "richpush.co", "evadav.com", "partners.house",
+            // Vus sur comix.to (bannières et redirections AliExpress, 04/12/2026)
+            "araplhn.org", "aliexpress.com", "aliexpress-media.com", "aliapp.org", "alibaba.com",
+            "sharethis.com",
         )
     }
 }

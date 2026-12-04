@@ -214,9 +214,10 @@ class MainActivity : AppCompatActivity() {
             displayZoomControls = false
             mediaPlaybackRequiresUserGesture = true
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            // Pas de nouvelles fenêtres : les liens target=_blank s'ouvrent ici,
-            // et les pop-ups publicitaires ouverts par script sont ignorés.
-            setSupportMultipleWindows(false)
+            // Nouvelles fenêtres interceptées par onCreateWindow : un lien du même site
+            // s'ouvre ici, une pub (autre site) est bloquée. Sans cela, Android
+            // chargerait la pub à la place de la page.
+            setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = false
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(page, true)
@@ -279,6 +280,32 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onReceivedTitle(view: WebView, titre: String?) = majBarre()
+
+            override fun onCreateWindow(view: WebView, dialogue: Boolean, geste: Boolean, message: android.os.Message): Boolean {
+                // Fenêtre jetable : elle sert seulement à connaître l'adresse demandée
+                val temp = WebView(this@MainActivity)
+                var traite = false
+                fun decider(url: Uri) {
+                    if (traite) return
+                    traite = true
+                    principal.post { temp.destroy() }
+                    nouvelleFenetre(url)
+                }
+                temp.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
+                        decider(req.url)
+                        return true
+                    }
+
+                    override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) {
+                        v.stopLoading()
+                        decider(Uri.parse(url))
+                    }
+                }
+                (message.obj as WebView.WebViewTransport).webView = temp
+                message.sendToTarget()
+                return true
+            }
         }
 
         // Après le chargement, la barre montre l'avancement dans la page
@@ -406,6 +433,21 @@ class MainActivity : AppCompatActivity() {
             Thread { bibliotheque.garderApercu(url, image) }.start()
         } catch (e: Exception) {
             // Pas d'aperçu : l'accueil montrera l'initiale du site
+        }
+    }
+
+    /** Lien ouvert « dans une nouvelle fenêtre » : même site → ici ; sinon bloqué (pub probable). */
+    private fun nouvelleFenetre(url: Uri) {
+        val schema = url.scheme?.lowercase()
+        if (schema != "http" && schema != "https") return
+        val hote = url.host ?: return
+        when {
+            bloqueur.bloque(hote) -> Snackbar.make(ecranLecture, "Pub bloquée : $hote", Snackbar.LENGTH_SHORT)
+                .setAnchorView(boutonsFlottants).show()
+            bloqueur.memeSite(hote, Uri.parse(page.url ?: "").host) -> page.loadUrl(url.toString())
+            else -> Snackbar.make(ecranLecture, "Fenêtre bloquée : $hote", Snackbar.LENGTH_LONG)
+                .setAction("Ouvrir") { page.loadUrl(url.toString()) }
+                .setAnchorView(boutonsFlottants).show()
         }
     }
 
