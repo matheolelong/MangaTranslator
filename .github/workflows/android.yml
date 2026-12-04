@@ -47,6 +47,22 @@ jobs:
           MT_KEYSTORE_PASSWORD: ${{ secrets.MT_KEYSTORE_PASSWORD }}
         run: gradle --no-daemon assembleRelease
 
+      - name: Captures d'écran du design (Paparazzi, sans téléphone)
+        id: captures
+        continue-on-error: true
+        working-directory: android
+        run: gradle --no-daemon recordPaparazziDebug
+
+      - name: Publication des captures dans la Release « captures »
+        if: steps.captures.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete captures --cleanup-tag --yes || true
+          gh release create captures android/app/src/test/snapshots/images/*.png \
+            --target "$GITHUB_SHA" --prerelease --title "Captures du design (build ${GITHUB_RUN_NUMBER})" \
+            --notes "Écrans rendus sans téléphone, données d'exemple."
+
       - name: Publication dans la Release « android »
         env:
           GH_TOKEN: ${{ github.token }}

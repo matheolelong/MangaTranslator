@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("app.cash.paparazzi")
 }
 
 // Signature fixe (sinon chaque APK compilé par GitHub a une clé différente
@@ -65,6 +66,7 @@ dependencies {
     // Composants modernes (Material 3) : boutons, interrupteurs, feuilles du bas…
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
+    testImplementation("junit:junit:4.13.2")
     // Traduction anglais → français sur le téléphone (remplace l'API Translator de Chrome)
     implementation("com.google.mlkit:translate:17.0.3")
 }

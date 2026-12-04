@@ -493,6 +493,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 tuile.findViewById<TextView>(R.id.nom).text = titre
                 tuile.setOnClickListener { action() }
+                tuile.clipToOutline = true // coins arrondis (l'attribut XML n'existe qu'à partir d'Android 12)
                 if (i == 1) tuile.updateLayoutParams<LinearLayout.LayoutParams> { marginStart = (8 * dp).roundToInt() }
                 rangee.addView(tuile)
             }
@@ -543,6 +544,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Bibliotheque.couleur(e.site))
         }
         val image = v.findViewById<ImageView>(R.id.apercu)
+        (image.parent as View).clipToOutline = true
         image.setImageBitmap(null)
         Thread {
             val bmp = bibliotheque.apercu(e.url)
