@@ -49,6 +49,11 @@ class Stockage private constructor(context: Context) : SQLiteOpenHelper(context,
 
     fun ecrire(cle: String, valeur: Any?) = ecrire(mapOf(cle to valeur))
 
+    /** Résultats d'OCR et traductions de plus de ageMs millisecondes : supprimés ; renvoie leur nombre. */
+    fun purgerCache(ageMs: Long = CACHE_MS): Int = writableDatabase.delete(
+        "kv", "(k LIKE 'ocr:%' OR k LIKE 'tr:%') AND t < ?", arrayOf((System.currentTimeMillis() - ageMs).toString())
+    )
+
     /** Supprime les résultats d'OCR et les traductions gardés ; renvoie le nombre d'entrées. */
     fun viderCache(): Int = writableDatabase.delete("kv", "k LIKE 'ocr:%' OR k LIKE 'tr:%'", null)
 
@@ -103,6 +108,9 @@ class Stockage private constructor(context: Context) : SQLiteOpenHelper(context,
             "serif" to "Avec empattements",
             "monospace" to "Machine à écrire",
         )
+
+        /** Texte lu et traductions gardés 24 h (comme l'extension et le serveur). */
+        const val CACHE_MS = 24L * 3600 * 1000
 
         const val SERVEUR_DEFAUT = "https://matheolelong.ddns.net:8081/manga"
 

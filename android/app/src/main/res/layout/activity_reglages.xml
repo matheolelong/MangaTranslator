@@ -256,6 +256,10 @@
             </LinearLayout>
 
             <TextView
+                style="@style/Info"
+                android:text="Le texte lu dans les images et les traductions sont effacés automatiquement au bout de 24 h." />
+
+            <TextView
                 android:id="@+id/resultat"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

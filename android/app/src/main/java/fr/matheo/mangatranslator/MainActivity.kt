@@ -747,6 +747,7 @@ ${asset("extension/content.js")}
         super.onResume()
         page.onResume()
         bloqueur.actif = stockage.bloquerPubs
+        Thread { stockage.purgerCache() }.start() // texte lu et traductions de plus de 24 h
         transmettreReglages()
         if (!lectureAffichee) remplirAccueil()
     }
