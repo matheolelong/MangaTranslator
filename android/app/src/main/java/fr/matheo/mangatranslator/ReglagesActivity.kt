@@ -1,7 +1,5 @@
 package fr.matheo.mangatranslator
 
-import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -15,10 +13,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -136,36 +130,8 @@ class ReglagesActivity : AppCompatActivity() {
 
     // ------------------------------------------------------- listes de choix
 
-    /** Sélecteur DeepL / Google (boutons collés). */
     private fun initMoteurs() {
-        val groupe = findViewById<MaterialButtonToggleGroup>(R.id.moteurs)
-        val noms = mapOf("deepl" to "DeepL", "chrome" to "Google hors ligne")
-        val ambre = ContextCompat.getColor(this, R.color.ambre)
-        val fond = ContextCompat.getColor(this, R.color.fond)
-        val blanc = ContextCompat.getColor(this, R.color.texte)
-        val carte = ContextCompat.getColor(this, R.color.carte)
-        val etats = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        for (cle in Stockage.MOTEURS.keys) {
-            val b = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                id = View.generateViewId()
-                text = noms[cle] ?: cle
-                tag = cle
-                isAllCaps = false
-                typeface = ResourcesPoppins.demiGras(this@ReglagesActivity)
-                backgroundTintList = ColorStateList(etats, intArrayOf(ambre, carte))
-                setTextColor(ColorStateList(etats, intArrayOf(fond, blanc)))
-                strokeWidth = 0
-                insetTop = 0
-                insetBottom = 0
-                minHeight = (48 * resources.displayMetrics.density).roundToInt()
-            }
-            groupe.addView(b, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (cle == stockage.moteur) groupe.check(b.id)
-        }
-        groupe.addOnButtonCheckedListener { g, id, coche ->
-            if (!coche) return@addOnButtonCheckedListener
-            val cle = g.findViewById<View>(id)?.tag as? String ?: return@addOnButtonCheckedListener
-            if (cle == stockage.moteur) return@addOnButtonCheckedListener
+        ElementsReglages.moteurs(findViewById(R.id.moteurs), stockage.moteur) { cle ->
             stockage.ecrire("moteur", cle)
             findViewById<TextView>(R.id.moteur_info).apply {
                 visibility = View.VISIBLE
@@ -174,36 +140,8 @@ class ReglagesActivity : AppCompatActivity() {
         }
     }
 
-    /** Pastilles des polices, chacune écrite dans sa police. */
     private fun initPolices() {
-        val groupe = findViewById<ChipGroup>(R.id.polices)
-        val blanc = ContextCompat.getColor(this, R.color.texte)
-        val fond = ContextCompat.getColor(this, R.color.fond)
-        val bordure = ContextCompat.getColor(this, R.color.bordure)
-        val etats = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        for ((cle, nom) in Stockage.POLICES) {
-            val puce = Chip(this).apply {
-                id = View.generateViewId()
-                text = nom.substringBefore(" (")
-                tag = cle
-                isCheckable = true
-                isCheckedIconVisible = false
-                typeface = if (cle == Stockage.POLICE_COMIC) Typeface.createFromAsset(assets, Stockage.FICHIER_COMIC)
-                else Typeface.create(cle, Typeface.NORMAL)
-                textSize = 14f
-                chipBackgroundColor = ColorStateList(etats, intArrayOf(blanc, android.graphics.Color.TRANSPARENT))
-                setTextColor(ColorStateList(etats, intArrayOf(fond, blanc)))
-                chipStrokeColor = ColorStateList(etats, intArrayOf(blanc, bordure))
-                chipStrokeWidth = resources.displayMetrics.density
-                chipMinHeight = 40 * resources.displayMetrics.density
-                isChecked = cle == stockage.police
-            }
-            groupe.addView(puce)
-        }
-        groupe.setOnCheckedStateChangeListener { g, ids ->
-            val cle = ids.firstOrNull()?.let { g.findViewById<View>(it)?.tag as? String } ?: return@setOnCheckedStateChangeListener
-            stockage.ecrire("police", cle)
-        }
+        ElementsReglages.polices(findViewById(R.id.polices), stockage.police) { stockage.ecrire("police", it) }
     }
 
     private fun afficherResultat(texte: String, ok: Boolean) {

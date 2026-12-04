@@ -12,7 +12,8 @@
         android:layout_marginStart="20dp"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="8dp"
-        android:fontFamily="@font/poppins_bold"
+        android:fontFamily="@font/poppins"
+                    android:textStyle="bold"
         android:text="Favoris"
         android:textColor="@color/texte"
         android:textSize="22sp" />

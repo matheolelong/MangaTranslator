@@ -226,7 +226,8 @@
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:background="@drawable/logo"
-                        android:fontFamily="@font/poppins_bold"
+                        android:fontFamily="@font/poppins"
+                    android:textStyle="bold"
                         android:gravity="center"
                         android:importantForAccessibility="no"
                         android:text="MT"
@@ -239,7 +240,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
                         android:layout_weight="1"
-                        android:fontFamily="@font/poppins_bold"
+                        android:fontFamily="@font/poppins"
+                    android:textStyle="bold"
                         android:textColor="@color/texte"
                         android:textSize="22sp" />
 

@@ -75,7 +75,22 @@ class CapturesTest {
         val racine = paparazzi.inflate<View>(R.layout.activity_reglages)
         racine.findViewById<TextView>(R.id.site_nom).text = "comix.to"
         racine.findViewById<TextView>(R.id.site_info).text = "Traduction activée sur ce site"
-        racine.findViewById<TextView>(R.id.site_initiale).text = "C"
+        racine.findViewById<TextView>(R.id.site_initiale).apply {
+            text = "C"
+            background.mutate().setTint(Bibliotheque.couleur("comix.to"))
+        }
+        racine.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.site_actif).isChecked = true
+        racine.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.bloquer_pubs).isChecked = true
+        racine.findViewById<android.widget.EditText>(R.id.serveur).setText(Stockage.SERVEUR_DEFAUT)
+        racine.findViewById<android.widget.EditText>(R.id.token).setText("exemple-de-token")
+        ElementsReglages.moteurs(racine.findViewById(R.id.moteurs), "deepl") {}
+        ElementsReglages.polices(racine.findViewById(R.id.polices), Stockage.POLICE_COMIC) {}
+        racine.findViewById<TextView>(R.id.resultat).apply {
+            visibility = View.VISIBLE
+            text = "✓ Serveur joignable (version 0.1.0)\n✓ Token accepté\n✓ DeepL : « Hello! How are you? » → « Bonjour ! Comment allez-vous ? »"
+            setTextColor(0xFFB7F0C9.toInt())
+            background = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.carte)?.mutate()?.apply { setTint(0xFF16241B.toInt()) }
+        }
         paparazzi.snapshot(racine)
     }
 
@@ -86,7 +101,10 @@ class CapturesTest {
         racine.findViewById<View>(R.id.vide).visibility = View.GONE
         for ((t, s) in listOf("comix.to" to "comix.to", "MangaDex" to "mangadex.org")) {
             val v = LayoutInflater.from(paparazzi.context).inflate(R.layout.ligne_favori, liste, false)
-            v.findViewById<TextView>(R.id.initiale).text = Bibliotheque.initiale(t)
+            v.findViewById<TextView>(R.id.initiale).apply {
+                text = Bibliotheque.initiale(t)
+                background.mutate().setTint(Bibliotheque.couleur(t))
+            }
             v.findViewById<TextView>(R.id.titre).text = t
             v.findViewById<TextView>(R.id.site).text = s
             liste.addView(v)
