@@ -302,7 +302,7 @@
         sources.forEach((t, i) => {
           if (resultat[i] !== null || !parTexte.get(t)) return;
           resultat[i] = parTexte.get(t);
-          aStocker[cles[i]] = { s: t, t: resultat[i] };
+          aStocker[cles[i]] = { s: t, t: resultat[i], d: Date.now() }; // d : date, pour le nettoyage du cache
         });
         await chrome.storage.local.set(aStocker);
       } catch (e) {

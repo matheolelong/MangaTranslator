@@ -28,7 +28,22 @@ async def cycle_de_vie(app):
     debut = time.perf_counter()
     await asyncio.get_running_loop().run_in_executor(None, moteur.prechauffer)
     log.info("%d moteurs OCR prêts en %.1f s", moteur.NB_THREADS, time.perf_counter() - debut)
+    nettoyage = asyncio.create_task(purger_regulierement()) if config.CACHE_HEURES > 0 else None
     yield
+    if nettoyage:
+        nettoyage.cancel()
+
+
+async def purger_regulierement():
+    """Au démarrage puis toutes les heures : oublie le texte lu il y a plus de CACHE_HEURES."""
+    while True:
+        try:
+            n = cache.purger(config.CACHE_HEURES * 3600)
+            if n:
+                log.info("cache : %d résultat(s) de plus de %g h supprimé(s)", n, config.CACHE_HEURES)
+        except Exception:
+            log.exception("cache : nettoyage impossible")
+        await asyncio.sleep(3600)
 
 
 cache = CacheOCR(config.CACHE_DIR)

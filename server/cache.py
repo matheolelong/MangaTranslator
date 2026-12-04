@@ -44,6 +44,16 @@ class CacheOCR:
             self._db.execute("INSERT OR REPLACE INTO ocr VALUES (?, ?, ?)",
                              (cle, json.dumps(resultat, ensure_ascii=False), int(time.time())))
 
+    def purger(self, age_max_s: float) -> int:
+        """Supprime les résultats plus vieux que age_max_s secondes ; renvoie leur nombre."""
+        limite = int(time.time() - age_max_s)
+        with self._verrou:
+            cles = [c for (c,) in self._db.execute("SELECT cle FROM ocr WHERE cree < ?", (limite,))]
+            self._db.execute("DELETE FROM ocr WHERE cree < ?", (limite,))
+            for c in cles:
+                self._memoire.pop(c, None)
+        return len(cles)
+
     def vider(self) -> None:
         with self._verrou:
             self._memoire.clear()

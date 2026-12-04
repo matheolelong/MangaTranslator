@@ -9,6 +9,9 @@ var MT = (() => {
     sites: [],                 // domaines où l'extension est activée
   };
 
+  // Texte lu et traductions gardés 24 h dans le cache, puis effacés (background.js)
+  const CACHE_MS = 24 * 3600 * 1000;
+
   const POLICES = ["Comic Sans MS", "Arial", "Trebuchet MS", "Verdana", "Segoe UI", "Georgia", "Impact"];
 
   async function reglages() {
@@ -45,5 +48,5 @@ var MT = (() => {
     return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
   }
 
-  return { DEFAUTS, POLICES, reglages, nettoyerUrl, domaine, empreinte };
+  return { DEFAUTS, CACHE_MS, POLICES, reglages, nettoyerUrl, domaine, empreinte };
 })();

@@ -85,3 +85,16 @@ def test_url_privee_refusee(client):
 def test_pas_une_image(client):
     r = client.post("/ocr", files={"image": ("a.txt", b"bonjour", "text/plain")})
     assert r.status_code == 415
+
+
+def test_cache_purge(client, images):
+    import time as t
+
+    import main
+    main.cache.ecrire("ancien", {"width": 1, "height": 1, "blocks": []})
+    main.cache.ecrire("recent", {"width": 1, "height": 1, "blocks": []})
+    # « ancien » vieilli de 2 jours
+    main.cache._db.execute("UPDATE ocr SET cree = ? WHERE cle = ?", (int(t.time()) - 2 * 86400, main.cache.cle("ancien")))
+    assert main.cache.purger(24 * 3600) >= 1
+    assert main.cache.lire("ancien") is None
+    assert main.cache.lire("recent") is not None

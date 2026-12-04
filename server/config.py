@@ -33,6 +33,8 @@ DEEPL_URL = lire("DEEPL_URL", "https://api-free.deepl.com").rstrip("/")
 HOST = lire("MT_HOST", "127.0.0.1")
 PORT = int(lire("MT_PORT", "8790"))
 CACHE_DIR = Path(lire("MT_CACHE_DIR", str(DOSSIER / "cache")))
+# Durée de conservation des résultats OCR (texte lu dans les images) ; 0 = jamais effacés
+CACHE_HEURES = float(lire("MT_CACHE_HEURES", "24"))
 
 TAILLE_MAX = 20 * 1024 * 1024  # 20 Mo
 COTE_MIN = 200  # px
