@@ -63,10 +63,24 @@ class Stockage(context: Context) : SQLiteOpenHelper(context, "stockage.db", null
             return (0 until a.length()).mapNotNull { a.optString(it).ifEmpty { null } }
         }
 
+    /** Clé de MOTEURS ; DeepL par défaut. */
+    val moteur: String
+        get() = (lire("moteur") as? String)?.takeIf { it in MOTEURS } ?: "deepl"
+
     fun siteActif(domaine: String) = domaine.isNotEmpty() && domaine in sites
 
     companion object {
         const val SERVEUR_DEFAUT = "https://matheolelong.ddns.net:8081/manga"
+
+        /**
+         * Moteurs de traduction proposés dans les réglages. Les clés sont celles de
+         * content.js : "deepl" passe par le serveur (/translate), "chrome" par l'API
+         * Translator, remplacée dans l'app par ML Kit (pont.js → Traduction.kt).
+         */
+        val MOTEURS = linkedMapOf(
+            "deepl" to "DeepL (via le serveur)",
+            "chrome" to "Google sur le téléphone (hors ligne, ML Kit)",
+        )
 
         /** Même règle que MT.domaine() : sans « www. », en minuscules. */
         fun domaine(hote: String?): String = (hote ?: "").lowercase().removePrefix("www.")

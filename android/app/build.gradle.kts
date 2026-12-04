@@ -18,6 +18,9 @@ android {
         // Numéro du build GitHub : chaque APK est plus récent que le précédent
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "0.1.${versionCode}"
+        // Bibliothèques natives de ML Kit : seulement pour les téléphones 64 bits récents
+        // (les versions x86 / 32 bits triplaient la taille de l'APK)
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -59,4 +62,6 @@ tasks.named("preBuild") { dependsOn(copierExtension) }
 dependencies {
     // addWebMessageListener / addDocumentStartJavaScript
     implementation("androidx.webkit:webkit:1.12.1")
+    // Traduction anglais → français sur le téléphone (remplace l'API Translator de Chrome)
+    implementation("com.google.mlkit:translate:17.0.3")
 }

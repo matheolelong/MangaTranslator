@@ -24,6 +24,8 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.webkit.WebViewCompat
@@ -46,6 +48,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("navigation", MODE_PRIVATE) }
     private lateinit var stockage: Stockage
     private lateinit var pont: Pont
+    private lateinit var traduction: Traduction
     private val erreursMontrees = HashSet<String>()
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -80,7 +83,8 @@ class MainActivity : Activity() {
         }
 
         stockage = Stockage(this)
-        pont = Pont(stockage, MoteurOcr(stockage, page.settings.userAgentString), ::montrerErreur)
+        traduction = Traduction()
+        pont = Pont(stockage, MoteurOcr(stockage, page.settings.userAgentString), traduction, ::montrerErreur)
         brancherExtension()
 
         page.webViewClient = object : WebViewClient() {
@@ -163,10 +167,12 @@ ${asset("pont.js")}
     } catch (e) {
       console.error("[MangaTranslator] CSS :", e);
     }
-    (function (chrome) {
+    // Pas d'API Translator dans la WebView : content.js reçoit celle de pont.js (ML Kit)
+    const Translator = window.Translator || mtCreerTranslator(chrome);
+    (function (chrome, Translator, self) {
 ${asset("extension/commun.js")}
 ${asset("extension/content.js")}
-    })(chrome);
+    })(chrome, Translator, { Translator });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", lancer, { once: true });
   else lancer();
@@ -200,6 +206,15 @@ ${asset("extension/content.js")}
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSingleLine = true
         }
+        val moteurs = RadioGroup(this)
+        for ((cle, nom) in Stockage.MOTEURS) {
+            moteurs.addView(RadioButton(this).apply {
+                id = View.generateViewId()
+                text = nom
+                tag = cle
+                isChecked = cle == stockage.moteur
+            })
+        }
         val actif = CheckBox(this).apply {
             text = if (domaine.isEmpty()) "Ouvre d'abord un site" else "Traduire sur $domaine"
             isChecked = stockage.siteActif(domaine)
@@ -212,6 +227,8 @@ ${asset("extension/content.js")}
             addView(serveur)
             addView(titre("Token"))
             addView(token)
+            addView(titre("Traduction"))
+            addView(moteurs)
             addView(actif)
         }
         AlertDialog.Builder(this)
@@ -224,6 +241,11 @@ ${asset("extension/content.js")}
                         "token" to token.text.toString().trim(),
                     )
                 )
+                val moteur = moteurs.findViewById<RadioButton>(moteurs.checkedRadioButtonId)?.tag as? String
+                if (moteur != null && moteur != stockage.moteur) {
+                    stockage.ecrire("moteur", moteur)
+                    pont.signalerChangement("moteur", moteur) // pour les prochaines images
+                }
                 if (domaine.isNotEmpty() && actif.isChecked != stockage.siteActif(domaine)) {
                     val sites = JSONArray(stockage.sites.filter { it != domaine } + (if (actif.isChecked) listOf(domaine) else emptyList()))
                     stockage.ecrire("sites", sites)
@@ -281,6 +303,7 @@ ${asset("extension/content.js")}
 
     override fun onDestroy() {
         page.destroy()
+        traduction.fermer()
         super.onDestroy()
     }
 }

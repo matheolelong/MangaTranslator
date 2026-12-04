@@ -57,6 +57,7 @@ function mtCreerChrome(pont) {
   }
 
   return {
+    _appel: appel, // pour mtCreerTranslator
     runtime: {
       sendMessage: (msg) => appel("message", { msg }),
       onMessage: { addListener: (f) => ecouteursMessages.push(f) },
@@ -73,6 +74,28 @@ function mtCreerChrome(pont) {
         },
       },
       onChanged: { addListener: (f) => ecouteursStockage.push(f) },
+    },
+  };
+}
+
+// Remplaçant de l'API Translator de Chrome (absente de la WebView), branché sur ML Kit
+// dans l'app. Même forme que l'API : availability(), create({ monitor }), translate().
+function mtCreerTranslator(chrome) {
+  const appel = chrome._appel;
+  return {
+    availability: () => appel("traducteur", { action: "dispo" }),
+    async create(options = {}) {
+      const suivi = new EventTarget();
+      options.monitor?.(suivi);
+      await appel("traducteur", { action: "preparer" });
+      // ML Kit ne donne pas l'avancement : un seul événement, à la fin
+      const fin = new Event("downloadprogress");
+      Object.defineProperty(fin, "loaded", { value: 1 });
+      suivi.dispatchEvent(fin);
+      return {
+        translate: (texte) => appel("traducteur", { action: "traduire", texte: String(texte) }),
+        destroy() {},
+      };
     },
   };
 }

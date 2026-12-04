@@ -23,6 +23,7 @@ import java.util.concurrent.Executors
 class Pont(
     private val stockage: Stockage,
     private val ocr: MoteurOcr,
+    private val traduction: Traduction,
     private val surErreur: (String) -> Unit,
 ) : WebViewCompat.WebMessageListener {
 
@@ -86,7 +87,28 @@ class Pont(
             JSONObject.NULL
         }
         "message" -> message(m.optJSONObject("msg") ?: JSONObject(), domaine, page)
+        "traducteur" -> {
+            // Remplaçant de l'API Translator de Chrome (voir pont.js)
+            if (!stockage.siteActif(domaine)) throw IllegalStateException("MangaTranslator n'est pas activé sur ce site")
+            try {
+                traducteur(m)
+            } catch (e: Exception) {
+                val texte = e.message ?: e.toString()
+                principal.post { surErreur(texte) }
+                throw e
+            }
+        }
         else -> throw IllegalArgumentException("type de message inconnu")
+    }
+
+    private fun traducteur(m: JSONObject): Any = when (m.optString("action")) {
+        "dispo" -> traduction.disponibilite()
+        "preparer" -> {
+            traduction.preparer()
+            JSONObject.NULL
+        }
+        "traduire" -> traduction.traduire(m.optString("texte"))
+        else -> throw IllegalArgumentException("action inconnue")
     }
 
     private fun lire(cles: JSONArray?): JSONObject {
@@ -96,6 +118,8 @@ class Pont(
             if (cle !in REGLAGES_LISIBLES && !cle.startsWith("tr:")) continue // jamais le token
             stockage.lire(cle)?.let { res.put(cle, it) }
         }
+        // Moteur de traduction : DeepL par défaut dans l'app (voir Stockage.MOTEURS)
+        if ("moteur" in liste) res.put("moteur", stockage.moteur)
         return res
     }
 
@@ -117,7 +141,10 @@ class Pont(
             }
         } catch (e: Exception) {
             val texte = e.message ?: e.toString()
-            if (type == "ocr") principal.post { surErreur(texte) }
+            if (type == "ocr" || type == "traduire") {
+                val affiche = if (type == "traduire") "traduction DeepL impossible : $texte" else texte
+                principal.post { surErreur(affiche) }
+            }
             JSONObject().put("ok", false).put("erreur", texte)
         }
     }
