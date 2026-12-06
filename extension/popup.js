@@ -57,6 +57,8 @@ function initChamps() {
   $("serveur").value = reglages.serveur;
   $("token").value = reglages.token;
   $("moteur").value = reglages.moteur;
+  $("cle-deepl").value = reglages.cleDeepl;
+  majBlocDeepl();
   for (const p of MT.POLICES) {
     const o = document.createElement("option");
     o.value = o.textContent = p;
@@ -73,12 +75,27 @@ function initChamps() {
   $("token").addEventListener("change", () => sauver("token", $("token").value.trim()));
   $("moteur").addEventListener("change", () => {
     sauver("moteur", $("moteur").value);
+    majBlocDeepl();
     $("moteur-info").textContent = "S'applique aux prochaines images (recharge la page pour tout retraduire).";
   });
   $("police").addEventListener("change", () => sauver("police", $("police").value));
+  $("cle-deepl").addEventListener("change", async () => {
+    await sauver("cleDeepl", $("cle-deepl").value.trim());
+    majBlocDeepl();
+  });
+  $("cle-deepl-voir").addEventListener("click", () => {
+    $("cle-deepl").type = $("cle-deepl").type === "password" ? "text" : "password";
+  });
   $("token-voir").addEventListener("click", () => {
     $("token").type = $("token").type === "password" ? "text" : "password";
   });
+}
+
+function majBlocDeepl() {
+  $("bloc-deepl").hidden = $("moteur").value !== "deepl";
+  $("cle-deepl-info").textContent = reglages.cleDeepl
+    ? "Ta clé est utilisée (appel direct à DeepL, sans passer par le serveur)."
+    : "Aucune clé : la clé DeepL du serveur est utilisée.";
 }
 
 // ------------------------------------------------------- test connexion
@@ -108,6 +125,20 @@ async function etatTranslatorChrome() {
   }
 }
 
+// Vérifie la clé perso avec /v2/usage (ne consomme pas de caractères)
+async function etatCleDeepl(cle) {
+  try {
+    const r = await appeler(MT.urlDeepl(cle) + "/v2/usage", { headers: { Authorization: "DeepL-Auth-Key " + cle } });
+    if (r.status === 403) return "✘ Clé DeepL perso refusée";
+    if (!r.ok) return `✘ Clé DeepL perso : erreur ${r.status}`;
+    const u = await r.json();
+    const fmt = (n) => Number(n).toLocaleString("fr-FR");
+    return `✔ Clé DeepL perso acceptée (${fmt(u.character_count)} / ${fmt(u.character_limit)} caractères ce mois-ci)`;
+  } catch (e) {
+    return "✘ DeepL injoignable : " + (e.name === "AbortError" ? "délai dépassé" : e.message);
+  }
+}
+
 async function tester() {
   const bouton = $("tester");
   bouton.disabled = true;
@@ -115,6 +146,8 @@ async function tester() {
   // Les champs peuvent ne pas avoir déclenché « change » si on clique directement
   await sauver("serveur", MT.nettoyerUrl($("serveur").value));
   await sauver("token", $("token").value.trim());
+  await sauver("cleDeepl", $("cle-deepl").value.trim());
+  majBlocDeepl();
   const base = reglages.serveur;
   const lignes = [];
   try {
@@ -143,6 +176,7 @@ async function tester() {
     lignes.push("✔ Token accepté");
 
     lignes.push("Traduction Chrome : " + (await etatTranslatorChrome()));
+    if (reglages.cleDeepl) lignes.push(await etatCleDeepl(reglages.cleDeepl));
     afficher(lignes.join("\n"), "ok");
   } catch (e) {
     lignes.push("✘ " + e.message);

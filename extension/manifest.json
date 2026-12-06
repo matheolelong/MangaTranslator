@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MangaTranslator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Traduit en français le texte anglais des scans manga / manhwa / webtoon, par-dessus l'image.",
   "permissions": ["storage", "unlimitedStorage", "alarms"],
   "host_permissions": ["<all_urls>"],
