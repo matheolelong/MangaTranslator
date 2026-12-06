@@ -213,16 +213,44 @@ async function jonction(srcHaut, srcBas) {
 
 // ------------------------------------------------------ traduction DeepL
 // Les traductions Chrome se font dans le content script (l'API Translator
-// n'existe pas dans le service worker) ; DeepL passe par le serveur.
+// n'existe pas dans le service worker). DeepL : appel direct avec la clé perso
+// réglée dans le popup (host_permissions : pas de blocage CORS), sinon via le serveur.
+
+async function deeplDirect(cle, textes) {
+  let r;
+  try {
+    r = await fetchDelai(MT.urlDeepl(cle) + "/v2/translate", {
+      method: "POST",
+      headers: { Authorization: "DeepL-Auth-Key " + cle, "Content-Type": "application/json" },
+      body: JSON.stringify({ text: textes, source_lang: "EN", target_lang: "FR" }),
+    }, 30000);
+  } catch (e) {
+    throw new Error(e.name === "AbortError" ? "DeepL : délai dépassé" : "DeepL injoignable");
+  }
+  if (r.status === 403) throw new Error("Clé DeepL perso refusée (vérifie-la dans le popup)");
+  if (r.status === 456) throw new Error("Quota DeepL du mois épuisé (clé perso)");
+  if (r.status === 429) throw new Error("DeepL : trop de requêtes, réessaie plus tard");
+  if (!r.ok) throw new Error(`DeepL : erreur ${r.status}`);
+  const res = await r.json();
+  if (!Array.isArray(res.translations) || res.translations.length !== textes.length) {
+    throw new Error("DeepL : réponse incomplète");
+  }
+  return res.translations.map((t) => t.text);
+}
 
 async function traduireDeepL(textes) {
   const reglages = await MT.reglages();
   const resultat = [];
   for (let i = 0; i < textes.length; i += 50) { // 50 textes max par appel DeepL
+    const morceau = textes.slice(i, i + 50);
+    if (reglages.cleDeepl) {
+      resultat.push(...(await deeplDirect(reglages.cleDeepl, morceau)));
+      continue;
+    }
     const res = await appelServeur(reglages, "/translate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ texts: textes.slice(i, i + 50), target: "fr" }),
+      body: JSON.stringify({ texts: morceau, target: "fr" }),
     });
     resultat.push(...res.translations);
   }

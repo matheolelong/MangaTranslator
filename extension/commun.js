@@ -4,7 +4,8 @@ var MT = (() => {
   const DEFAUTS = {
     serveur: "https://matheolelong.ddns.net:8081/manga",
     token: "",
-    moteur: "chrome",          // "chrome" (API Translator intégrée) ou "deepl" (via le serveur)
+    moteur: "chrome",          // "chrome" (API Translator intégrée) ou "deepl"
+    cleDeepl: "",              // clé DeepL perso (vide : DeepL passe par le serveur et sa clé)
     police: "Comic Sans MS",
     sites: [],                 // domaines où l'extension est activée
   };
@@ -48,5 +49,10 @@ var MT = (() => {
     return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
   }
 
-  return { DEFAUTS, CACHE_MS, POLICES, reglages, nettoyerUrl, domaine, empreinte };
+  // Clé gratuite (se termine par « :fx ») → api-free, sinon API Pro
+  function urlDeepl(cle) {
+    return /:fx$/.test(cle) ? "https://api-free.deepl.com" : "https://api.deepl.com";
+  }
+
+  return { DEFAUTS, CACHE_MS, POLICES, reglages, nettoyerUrl, domaine, empreinte, urlDeepl };
 })();
