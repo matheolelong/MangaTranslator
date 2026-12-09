@@ -8,7 +8,8 @@ Extension Chrome perso qui traduit en français le texte anglais des images d'un
   DeepL est possible en option, via le serveur.
 - Les images sont traitées en avance, les plus proches de l'écran d'abord, 4 à la fois :
   quand on fait défiler la page, les suivantes sont déjà traduites.
-- Tout est gardé en cache : une page déjà lue s'affiche instantanément.
+- Une page déjà lue s'affiche instantanément : l'extension garde ses traductions 24 h, et le
+  serveur garde ses lectures en mémoire 24 h (rien n'est écrit sur son disque).
 
 Hors périmètre : images dans un `<canvas>` ou en image de fond CSS, onomatopées très stylisées.
 
@@ -41,8 +42,8 @@ Le script :
 7. ajoute l'accès HTTPS `/manga` dans Caddy s'il n'y est pas encore ;
 8. affiche **l'URL du serveur et le token** à mettre dans l'extension.
 
-Pour une **mise à jour** : `git pull`, puis relancer le même script. Le token, la clé DeepL et
-le cache sont gardés.
+Pour une **mise à jour** : `git pull`, puis relancer le même script. Le token et la clé DeepL
+sont gardés.
 
 ### Commandes utiles
 

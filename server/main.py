@@ -46,7 +46,7 @@ async def purger_regulierement():
         await asyncio.sleep(3600)
 
 
-cache = CacheOCR(config.CACHE_DIR)
+cache = CacheOCR()
 _en_cours: dict[str, asyncio.Future] = {}  # même image demandée deux fois en même temps → 1 seul OCR
 
 app = FastAPI(title="MangaTranslator", version=config.VERSION, docs_url=None, redoc_url=None,

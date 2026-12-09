@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DOSSIER = Path(__file__).resolve().parent
 
 
@@ -32,7 +32,6 @@ DEEPL_API_KEY = lire("DEEPL_API_KEY")
 DEEPL_URL = lire("DEEPL_URL", "https://api-free.deepl.com").rstrip("/")
 HOST = lire("MT_HOST", "127.0.0.1")
 PORT = int(lire("MT_PORT", "8790"))
-CACHE_DIR = Path(lire("MT_CACHE_DIR", str(DOSSIER / "cache")))
 # Durée de conservation des résultats OCR (texte lu dans les images) ; 0 = jamais effacés
 CACHE_HEURES = float(lire("MT_CACHE_HEURES", "24"))
 

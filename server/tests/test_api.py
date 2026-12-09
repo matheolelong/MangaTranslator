@@ -66,13 +66,16 @@ def test_cache_moins_de_50_ms(client, images):
     assert len(d["blocks"]) == 1
 
 
-def test_cache_disque(client, images):
+def test_rien_sur_le_disque(client, images):
+    """Le cache est en mémoire seulement : une page lue ne laisse aucun fichier sur le serveur."""
     import main
+    avant = {p for p in main.config.DOSSIER.rglob("*") if ".venv" not in p.parts}
     ocr(client, images, "bulle.png")
-    main.cache._memoire.clear()  # simule un redémarrage : seul SQLite reste
     debut = time.perf_counter()
-    ocr(client, images, "bulle.png")
+    ocr(client, images, "bulle.png")  # 2e fois : depuis la mémoire
     assert (time.perf_counter() - debut) * 1000 < 50
+    apres = {p for p in main.config.DOSSIER.rglob("*") if ".venv" not in p.parts}
+    assert not {p for p in apres - avant if "__pycache__" not in p.parts}
 
 
 def test_url_privee_refusee(client):
@@ -91,10 +94,9 @@ def test_cache_purge(client, images):
     import time as t
 
     import main
-    main.cache.ecrire("ancien", {"width": 1, "height": 1, "blocks": []})
-    main.cache.ecrire("recent", {"width": 1, "height": 1, "blocks": []})
     # « ancien » vieilli de 2 jours
-    main.cache._db.execute("UPDATE ocr SET cree = ? WHERE cle = ?", (int(t.time()) - 2 * 86400, main.cache.cle("ancien")))
+    main.cache.ecrire("ancien", {"width": 1, "height": 1, "blocks": []}, date=t.time() - 2 * 86400)
+    main.cache.ecrire("recent", {"width": 1, "height": 1, "blocks": []})
     assert main.cache.purger(24 * 3600) >= 1
     assert main.cache.lire("ancien") is None
     assert main.cache.lire("recent") is not None
