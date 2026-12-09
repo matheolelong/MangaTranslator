@@ -8,11 +8,10 @@ Type=simple
 User=manga-translator
 Group=manga-translator
 WorkingDirectory=/opt/manga-translator
-Environment=MT_CACHE_DIR=/opt/manga-translator/cache
 ExecStart=/opt/manga-translator/.venv/bin/python /opt/manga-translator/main.py
 Restart=always
 RestartSec=3
-# Durcissement : le service ne peut écrire que dans son cache
+# Durcissement : le service ne peut écrire nulle part (cache en mémoire seulement)
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true
@@ -22,7 +21,6 @@ ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
-ReadWritePaths=/opt/manga-translator/cache
 MemoryMax=3G
 
 [Install]

@@ -1,5 +1,6 @@
 """Moteurs RapidOCR : un par thread de travail, sur le CPU."""
 import asyncio
+import ctypes
 import os
 import logging
 import threading
@@ -12,12 +13,26 @@ NB_THREADS = max(1, os.cpu_count() or 1)
 SCORE_MIN = 0.5
 # Marge autour des boîtes détectées : 2,0 évite les lettres rognées (« THiS ») avec le modèle anglais
 UNCLIP = 2.0
+# La détection (80 % du temps) se fait sur l'image réduite à 1280 px de côté au plus ;
+# la lecture du texte se fait toujours sur l'image d'origine. Grande page : ~1,8× plus rapide.
+DETECTION_MAX = 1280
 MODELES = Path(__file__).resolve().parent / "modeles"
 log = logging.getLogger("manga")
 
 _local = threading.local()
 _pool = ThreadPoolExecutor(max_workers=NB_THREADS, thread_name_prefix="ocr")
 _semaphore: asyncio.Semaphore | None = None
+
+try:
+    _malloc_trim = ctypes.CDLL("libc.so.6").malloc_trim
+except (OSError, AttributeError):
+    _malloc_trim = None
+
+
+def rendre_memoire() -> None:
+    """Rend au système la mémoire libérée après une image (sinon le processus grossit sans fin)."""
+    if _malloc_trim is not None:
+        _malloc_trim(0)
 
 
 def _couper_telemetrie() -> None:
@@ -45,8 +60,19 @@ def _moteur():
         if det.exists() and rec.exists():
             options.update(det_model_path=str(det), rec_model_path=str(rec))
         m = RapidOCR(**options)
+        _limiter_detection(m.text_det)
         _local.moteur = m
     return m
+
+
+def _limiter_detection(detecteur) -> None:
+    """RapidOCR 1.4.4 détecte sur l'image entière (jusqu'à 2000 px) : on plafonne à DETECTION_MAX."""
+    from rapidocr_onnxruntime.ch_ppocr_det.utils import DetPreProcess
+
+    def pretraitement(max_wh):
+        return DetPreProcess(DETECTION_MAX, "max", detecteur.mean, detecteur.std)
+
+    detecteur.get_preprocess = pretraitement
 
 
 def nb_lettres(texte: str) -> int:
@@ -83,7 +109,10 @@ def _semaphore_ocr() -> asyncio.Semaphore:
 async def executer(fonction, *args):
     """Lance une fonction OCR dans le pool, au plus NB_THREADS à la fois."""
     async with _semaphore_ocr():
-        return await asyncio.get_running_loop().run_in_executor(_pool, fonction, *args)
+        try:
+            return await asyncio.get_running_loop().run_in_executor(_pool, fonction, *args)
+        finally:
+            rendre_memoire()
 
 
 def modeles_anglais() -> bool:

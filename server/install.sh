@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installe ou met à jour le serveur OCR de MangaTranslator.
 # Usage : sudo bash server/install.sh
-# Relancer le script = mise à jour (le token et le cache sont gardés).
+# Relancer le script = mise à jour (le token est gardé).
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,7 +19,8 @@ id "$UTILISATEUR" >/dev/null 2>&1 || useradd --system --no-create-home --shell /
 
 echo "== 2. Copie du code dans $DEST"
 install -d -m 755 "$DEST" "$DEST/modeles"
-install -d -m 750 -o "$UTILISATEUR" -g "$UTILISATEUR" "$DEST/cache"
+# Ancien cache sur disque (avant la version 0.2.0) : plus rien n'est enregistré
+rm -rf -- /opt/manga-translator/cache
 for f in main.py config.py moteur.py images.py traitement.py cache.py deepl.py telecharger_modeles.py requirements.txt; do
   install -m 644 "$SRC/$f" "$DEST/$f"
 done
