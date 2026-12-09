@@ -130,6 +130,7 @@ async def analyser(octets: bytes) -> dict:
 async def ocr(request: Request):
     debut = time.perf_counter()
     octets, origine = await lire_image(request)
+    recu = time.perf_counter()
     sha1 = hashlib.sha1(octets).hexdigest()
     resultat = cache.lire(sha1)
     if resultat is not None:
@@ -140,6 +141,8 @@ async def ocr(request: Request):
         return await asyncio.shield(_en_cours[sha1])
     futur = asyncio.get_running_loop().create_future()
     _en_cours[sha1] = futur
+    note = []
+    moteur.debut_calcul.set(note)
     try:
         resultat = await analyser(octets)
         if not resultat.get("skipped"):
@@ -154,8 +157,12 @@ async def ocr(request: Request):
     if resultat.get("skipped"):
         log.info("ocr %dx%d ignorée (trop petite)", resultat["width"], resultat["height"])
     else:
-        log.info("ocr %dx%d (%s, %d Ko, %d tranche(s)) : %d blocs en %.2f s", resultat["width"], resultat["height"],
-                 origine, len(octets) // 1024, resultat["slices"], len(resultat["blocks"]), time.perf_counter() - debut)
+        fin = time.perf_counter()
+        calcul = note[0] if note else recu
+        log.info("ocr %dx%d (%s, %d Ko, %d tranche(s)) : %d blocs en %.2f s"
+                 " (réception %.2f s, attente %.2f s, calcul %.2f s)", resultat["width"], resultat["height"],
+                 origine, len(octets) // 1024, resultat["slices"], len(resultat["blocks"]), fin - debut,
+                 recu - debut, calcul - recu, fin - calcul)
     return resultat
 
 
