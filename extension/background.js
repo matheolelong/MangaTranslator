@@ -70,6 +70,38 @@ async function telechargerImage(src) {
   return blob;
 }
 
+// 1 bis. Alléger l'image avant l'envoi : l'envoi vers le serveur est souvent le plus lent
+// (connexion des lecteurs). Mêmes dimensions → les bulles restent au même endroit ;
+// l'image affichée sur le site n'est pas touchée.
+const ALLEGER_DES = 200 * 1024;   // en dessous, on envoie tel quel
+const QUALITE_JPEG = 0.85;        // largement assez pour lire les lettres
+const COTE_CANEVAS_MAX = 32767;   // limite de Chrome pour un canevas
+
+async function alleger(blob) {
+  if (blob.size <= ALLEGER_DES) return blob;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(blob);
+  } catch {
+    return blob; // format que Chrome ne sait pas décoder : le serveur se débrouillera
+  }
+  try {
+    const { width: l, height: h } = bitmap;
+    if (!l || !h || l > COTE_CANEVAS_MAX || h > COTE_CANEVAS_MAX) return blob;
+    const toile = new OffscreenCanvas(l, h);
+    const ctx = toile.getContext("2d");
+    ctx.fillStyle = "#fff"; // fond blanc sous la transparence (le JPEG n'en a pas)
+    ctx.fillRect(0, 0, l, h);
+    ctx.drawImage(bitmap, 0, 0);
+    const jpeg = await toile.convertToBlob({ type: "image/jpeg", quality: QUALITE_JPEG });
+    return jpeg.size < blob.size ? jpeg : blob;
+  } catch {
+    return blob; // mémoire insuffisante, etc. : on envoie l'original
+  } finally {
+    bitmap.close();
+  }
+}
+
 async function reponseServeur(r) {
   if (r.ok) return r.json();
   let detail = "";
@@ -108,7 +140,7 @@ async function ocrUneFois(src, page) {
   }
   if (blob) {
     const form = new FormData();
-    form.append("image", blob, "image");
+    form.append("image", await alleger(blob), "image");
     return { ...(await appelServeur(reglages, "/ocr", { method: "POST", body: form })), via: "envoi" };
   }
   if (!/^https?:/.test(src)) throw new ErreurOCR(`Image illisible (${raison})`, true);
@@ -184,7 +216,7 @@ async function jonctionUneFois(srcHaut, srcBas) {
   a.close();
   b.close();
   const form = new FormData();
-  form.append("image", await toile.convertToBlob({ type: "image/png" }), "jonction.png");
+  form.append("image", await toile.convertToBlob({ type: "image/jpeg", quality: QUALITE_JPEG }), "jonction.jpg");
   const res = await appelServeur(reglages, "/ocr", { method: "POST", body: form });
   // On ne garde que les bulles qui traversent la ligne de coupe, en coordonnées de l'image du haut
   const decalage = hautH - hA;
