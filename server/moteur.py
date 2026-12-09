@@ -1,9 +1,11 @@
 """Moteurs RapidOCR : un par thread de travail, sur le CPU."""
 import asyncio
+import contextvars
 import ctypes
 import os
 import logging
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -22,6 +24,9 @@ log = logging.getLogger("manga")
 _local = threading.local()
 _pool = ThreadPoolExecutor(max_workers=NB_THREADS, thread_name_prefix="ocr")
 _semaphore: asyncio.Semaphore | None = None
+# Moment (perf_counter) où la requête en cours a obtenu sa 1re place de calcul : sert au journal
+# pour séparer l'attente (file des autres images) du calcul lui-même.
+debut_calcul: contextvars.ContextVar[list | None] = contextvars.ContextVar("debut_calcul", default=None)
 
 try:
     _malloc_trim = ctypes.CDLL("libc.so.6").malloc_trim
@@ -109,6 +114,9 @@ def _semaphore_ocr() -> asyncio.Semaphore:
 async def executer(fonction, *args):
     """Lance une fonction OCR dans le pool, au plus NB_THREADS à la fois."""
     async with _semaphore_ocr():
+        note = debut_calcul.get()
+        if note is not None and not note:
+            note.append(time.perf_counter())
         try:
             return await asyncio.get_running_loop().run_in_executor(_pool, fonction, *args)
         finally:
