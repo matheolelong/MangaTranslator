@@ -100,5 +100,8 @@ def test_bulle_ou_bruitage():
     assert t.est_bulle(img, bloc(250, 535, "LATER")) is True
     assert t.est_bulle(img, bloc(250, 330, "Creak")) is False
     assert t.est_bulle(img, bloc(250, 750, "Scratch Scratch")) is False
+    # Aplat fermé mais large comme la case (sol, mur) : ce n'est pas une bulle
+    ImageDraw.Draw(img).rectangle((12, 620, 588, 700), fill="#3d3558", outline="black", width=3)
+    assert t.est_bulle(img, bloc(250, 645, "Swish")) is False
     # Dans le doute, une vraie phrase est toujours gardée
     assert t.est_bulle(img, bloc(250, 330, "I CAN'T BELIEVE THIS")) is True

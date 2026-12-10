@@ -55,6 +55,15 @@ sudo systemctl stop manga-translator       # arrêter
 sudo grep MT_TOKEN /opt/manga-translator/.env   # revoir le token
 ```
 
+### Token de test (Chrome Web Store)
+
+Un second token, à part, pour la personne de Google qui vérifie l'extension :
+
+```bash
+sudo bash server/token-test.sh activer   # le crée (ou en recrée un) et l'affiche
+sudo bash server/token-test.sh couper    # il ne marche plus ; le token normal ne change pas
+```
+
 ### DeepL (optionnel)
 
 1. Créer un compte « DeepL API Free » sur deepl.com et copier la clé.

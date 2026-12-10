@@ -22,6 +22,8 @@ log = logging.getLogger("manga")
 
 if len(config.TOKEN) < 16:
     raise SystemExit("MT_TOKEN absent ou trop court dans server/.env (lance install.sh)")
+if config.TOKEN_TEST and len(config.TOKEN_TEST) < 16:
+    raise SystemExit("MT_TOKEN_TEST trop court dans server/.env (lance token-test.sh)")
 
 @asynccontextmanager
 async def cycle_de_vie(app):
@@ -63,9 +65,9 @@ app.add_middleware(
 
 
 def verifier_token(request: Request) -> None:
-    entete = request.headers.get("authorization", "")
-    attendu = "Bearer " + config.TOKEN
-    if not hmac.compare_digest(entete.encode(), attendu.encode()):
+    entete = request.headers.get("authorization", "").encode()
+    acceptes = [t for t in (config.TOKEN, config.TOKEN_TEST) if t]
+    if not any(hmac.compare_digest(entete, ("Bearer " + t).encode()) for t in acceptes):
         raise HTTPException(status_code=401, detail="Token manquant ou invalide")
 
 

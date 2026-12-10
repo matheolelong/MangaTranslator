@@ -8,7 +8,7 @@ import time
 from collections import OrderedDict
 
 # À changer quand le traitement change : les anciens résultats sont alors ignorés.
-VERSION_ALGO = "5"
+VERSION_ALGO = "6"
 
 
 class CacheOCR:
