@@ -88,15 +88,15 @@ Ne pas cocher les autres. Lire puis cocher les trois engagements (pas de vente, 
 
 ## 5. Instructions de test
 
-Remplacer `TOKEN_DE_TEST` **dans le tableau de bord seulement**.
+Remplacer `TOKEN_DE_TEST` **dans le tableau de bord seulement**. 500 caractères maximum, token compris.
 
 ```
-1. Open any web page showing a comic page with English text, as an image at least 200 px wide and high.
-2. Open the extension popup. Keep the default server URL ("URL du serveur") and paste this in "Token": TOKEN_DE_TEST
-3. Click "Tester la connexion": it should say "Token accepté".
-4. Click "Activer sur ce site", read the disclosure, then click "J'accepte et j'active".
-5. French translations appear over the English text after a few seconds. With the default "Chrome" engine, Chrome 138+ is required and a button on the page may ask you to download the language model once.
-6. Check "Traduire seulement les bulles" to leave sound effects untranslated. Alt+T shows or hides translations.
+1. Open a web page with an English comic image (200+ px).
+2. In the popup, keep the server URL and set Token: TOKEN_DE_TEST
+3. Click "Tester la connexion": expect "Token accepté".
+4. Click "Activer sur ce site", then "J'accepte et j'active" (consent).
+5. French text appears over the English in seconds. Needs Chrome 138+; if a button appears on the page, click it to download the language model.
+6. Alt+T shows/hides translations.
 ```
 
 ## Après la validation
