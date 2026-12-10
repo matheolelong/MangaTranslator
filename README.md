@@ -74,7 +74,7 @@ Sans clé, le serveur répond « DeepL non configuré » et l'extension garde le
 | Route | Token | Rôle |
 |---|---|---|
 | `GET /health` | non | `{ok, version}` |
-| `POST /ocr` | oui | image en multipart (champ `image`) ou JSON `{url, referer}` → `{width, height, blocks:[{x, y, w, h, text, bg, fg}]}` |
+| `POST /ocr` | oui | image en multipart (champ `image`) ou JSON `{url, referer}` → `{width, height, blocks:[{x, y, w, h, text, bg, fg, bulle}]}` (`bulle` : faux pour un bruitage ou un mot du décor) |
 | `POST /translate` | oui | `{texts:[…], target:"fr"}` → `{translations:[…]}` via DeepL |
 
 Le token s'envoie dans l'en-tête `Authorization: Bearer <token>`.
