@@ -1,4 +1,6 @@
 """Tests unitaires du traitement (sans OCR)."""
+from PIL import Image, ImageDraw
+
 import traitement as t
 
 
@@ -70,10 +72,33 @@ def test_casse():
 
 
 def test_couleurs():
-    from PIL import Image, ImageDraw
     img = Image.new("RGB", (400, 400), (20, 20, 20))
     ImageDraw.Draw(img).rectangle([100, 100, 300, 200], fill=(255, 255, 255))
     bg, fg = t.couleurs(img, {"x": 150, "y": 130, "w": 100, "h": 40})
     assert (bg, fg) == ("#ffffff", "#000000")
     bg, fg = t.couleurs(img, {"x": 10, "y": 300, "w": 100, "h": 40})
     assert (bg, fg) == ("#141414", "#ffffff")
+
+
+def _page_bulles():
+    """Page 600×900 : une bulle fermée, un cadre, un mot sur le blanc, un mot sur un décor."""
+    img = Image.effect_noise((600, 900), 90).convert("RGB")
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 450, 600, 900), fill="white")
+    d.ellipse((150, 50, 450, 250), fill="white", outline="black", width=3)
+    d.rectangle((150, 500, 450, 600), fill="white", outline="black", width=2)
+    return img
+
+
+def test_bulle_ou_bruitage():
+    img = _page_bulles()
+
+    def bloc(x, y, texte):
+        return {"x": x, "y": y, "w": 100, "h": 30, "text": texte}
+
+    assert t.est_bulle(img, bloc(250, 135, "YES!")) is True
+    assert t.est_bulle(img, bloc(250, 535, "LATER")) is True
+    assert t.est_bulle(img, bloc(250, 330, "Creak")) is False
+    assert t.est_bulle(img, bloc(250, 750, "Scratch Scratch")) is False
+    # Dans le doute, une vraie phrase est toujours gardée
+    assert t.est_bulle(img, bloc(250, 330, "I CAN'T BELIEVE THIS")) is True

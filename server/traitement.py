@@ -1,6 +1,7 @@
 """Après l'OCR : mots collés, regroupement en bulles, couleurs, tranches de webtoon."""
 import re
 
+import cv2
 import numpy as np
 import wordninja
 from PIL import Image
@@ -203,6 +204,64 @@ def couleurs(img: Image.Image, bloc: dict) -> tuple[str, str]:
     return f"#{r:02x}{g:02x}{b:02x}", fg
 
 
+# --------------------------------------------------------- bulle ou bruitage
+
+MOTS_PHRASE = 4       # au moins 4 mots différents : une phrase, toujours gardée
+TOLERANCE_FOND = 28   # écart de couleur accepté dans le fond d'une bulle (dont bruit du JPEG)
+LARGEUR_ANALYSE = 700
+
+
+def est_bulle(img: Image.Image, bloc: dict) -> bool:
+    """Vrai si le texte est dans une bulle ou un cadre de narration, faux pour un bruitage ou
+    un mot du décor. Sert au réglage « seulement les bulles » ; les clients sont libres de l'ignorer.
+
+    Une bulle = une zone de couleur unie, fermée et à peu près convexe, tout autour du texte.
+    Dans le doute, une phrase est gardée : perdre un dialogue est pire que traduire un bruitage.
+    """
+    if len(set(re.findall(r"[^\W\d_]+", bloc["text"].lower().replace("'", "")))) >= MOTS_PHRASE:
+        return True
+    largeur, hauteur = img.size
+    marge = int(max(1.5 * bloc["w"], 4 * bloc["h"], 0.5 * largeur))
+    haut, bas = max(0, bloc["y"] - marge), min(hauteur, bloc["y"] + bloc["h"] + marge)
+    zone = np.asarray(img.crop((0, haut, largeur, bas)))
+    e = min(1.0, LARGEUR_ANALYSE / largeur)
+    if e < 1:
+        zone = cv2.resize(zone, None, fx=e, fy=e, interpolation=cv2.INTER_AREA)
+    h, l = zone.shape[:2]
+
+    # Anneau de 4 px autour du texte : sa couleur médiane est celle du fond
+    x1, x2 = max(0, int(bloc["x"] * e)), int((bloc["x"] + bloc["w"]) * e)
+    y1, y2 = max(0, int((bloc["y"] - haut) * e)), int((bloc["y"] + bloc["h"] - haut) * e)
+    anneau = np.zeros((h, l), dtype=bool)
+    anneau[max(0, y1 - 4):y2 + 4, max(0, x1 - 4):x2 + 4] = True
+    anneau[y1:y2, x1:x2] = False
+    if not anneau.any():
+        return True
+    fond = np.median(zone[anneau], axis=0)
+    masque = cv2.inRange(zone, np.clip(fond - TOLERANCE_FOND, 0, 255), np.clip(fond + TOLERANCE_FOND, 0, 255))
+
+    # Zone unie qui entoure le texte
+    nb, etiquettes, stats, _ = cv2.connectedComponentsWithStats(masque, connectivity=4)
+    presents = np.bincount(etiquettes[anneau], minlength=nb)
+    presents[0] = 0
+    k = int(presents.argmax())
+    if presents[k] < 0.9 * anneau.sum():
+        return False  # dessin ou décor juste derrière le texte
+    zx, zy, zl, zh = (int(v) for v in stats[k][:4])
+    if (zy == 0 and haut > 0) or (zy + zh >= h and bas < hauteur):
+        return False  # la zone continue bien au-delà du texte : fond de page
+    contours, _ = cv2.findContours((etiquettes[zy:zy + zh, zx:zx + zl] == k).astype(np.uint8),
+                                   cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    contour = max(contours, key=cv2.contourArea)
+    convexite = cv2.contourArea(contour) / max(1.0, cv2.contourArea(cv2.convexHull(contour)))
+    gauche, droite = zx == 0, zx + zl >= l
+    if gauche and droite:
+        return False  # blanc entre les cases
+    if gauche or droite:  # bulle coupée par le bord de la page : seulement si elle est bien blanche
+        return bool(convexite >= 0.85 and fond.min() >= 240)
+    return bool(convexite >= 0.75)
+
+
 # ------------------------------------------------------------------- tout
 
 def finaliser(img: Image.Image, lignes: list[dict]) -> list[dict]:
@@ -212,4 +271,5 @@ def finaliser(img: Image.Image, lignes: list[dict]) -> list[dict]:
     for b in blocs:
         b["text"] = harmoniser_casse(b["text"])
         b["bg"], b["fg"] = couleurs(img, b)
+        b["bulle"] = est_bulle(img, b)
     return blocs

@@ -251,12 +251,36 @@
   }
 
   async function afficherTraduction(img, etat, blocks) {
-    const textes = await traduire(blocks.map((b) => b.text));
+    etat.aTraduire = blocks;
+    etat.morceaux = [];
+    await traduireBlocs(etat);
     if (etats.get(img) !== etat) return; // image changée ou extension désactivée entre-temps
-    etat.morceaux = blocks.map((b, i) => morceau(b, textes[i], etat.W, etat.H)).filter(Boolean);
     changerStatut(img, etat, "fini");
     rendre(img);
     chercherToutesJonctions();
+  }
+
+  // Réglage « seulement les bulles ». Un serveur d'avant la 0.3.0 (ou un résultat gardé en cache)
+  // n'envoie pas « bulle » : on garde alors tout, comme avant.
+  function aGarder(bloc) {
+    return !reglages.bullesSeules || bloc.bulle !== false;
+  }
+
+  // Traduit les blocs voulus par le réglage ; les autres attendent qu'on le désactive
+  async function traduireBlocs(etat) {
+    const blocs = etat.aTraduire.filter(aGarder);
+    if (!blocs.length) return;
+    etat.aTraduire = etat.aTraduire.filter((b) => !blocs.includes(b));
+    const textes = await traduire(blocs.map((b) => b.text));
+    etat.morceaux.push(...blocs.map((b, i) => morceau(b, textes[i], etat.W, etat.H)).filter(Boolean));
+  }
+
+  // Réglage changé dans le popup : on met à jour la page sans relire les images
+  function changerBullesSeules() {
+    for (const [img, etat] of etats) {
+      rendre(img);
+      if (etat.aTraduire?.some(aGarder)) traduireBlocs(etat).then(() => rendre(img));
+    }
   }
 
   // ------------------------------------------------------------ traduction
@@ -448,7 +472,7 @@
     const exclusions = etat.exclusions || [];
     // Les blocs lus dans l'image mais coupés par une jonction sont remplacés par la bulle entière
     const propres = etat.morceaux.filter((m) => !exclusions.some((z) => recouvrement(m.brut, z) > 0.3));
-    const tous = [...propres, ...(etat.morceauxJonction || [])];
+    const tous = [...propres, ...(etat.morceauxJonction || [])].filter((m) => aGarder(m.brut));
 
     const calque = calqueDe(img, etat);
     for (const ancien of calque.querySelectorAll(".mt-bloc")) ancien.remove();
@@ -612,6 +636,10 @@
     if (changements.police && reglages) {
       reglages.police = changements.police.newValue;
       if (actif) changerPolice();
+    }
+    if (changements.bullesSeules && reglages) {
+      reglages.bullesSeules = changements.bullesSeules.newValue === true;
+      if (actif) changerBullesSeules();
     }
     if (changements.moteur && reglages) reglages.moteur = changements.moteur.newValue;
   });

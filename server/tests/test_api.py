@@ -28,6 +28,7 @@ def test_bulle_un_bloc(client, images):
     b = d["blocks"][0]
     assert b["text"] == "I CAN'T BELIEVE YOU CAME ALL THIS WAY ALONE."
     assert (b["bg"], b["fg"]) == ("#ffffff", "#000000")
+    assert b["bulle"] is True
     attendu = json.loads((images / "attendu.json").read_text())["bulle.png"]["bulles"][0]
     assert abs(b["x"] - attendu["x"]) < 25 and abs(b["y"] - attendu["y"]) < 25
     assert abs(b["w"] - attendu["w"]) < 40 and abs(b["h"] - attendu["h"]) < 40

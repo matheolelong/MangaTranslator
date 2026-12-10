@@ -7,6 +7,7 @@ var MT = (() => {
     moteur: "chrome",          // "chrome" (API Translator intégrée) ou "deepl"
     cleDeepl: "",              // clé DeepL perso (vide : DeepL passe par le serveur et sa clé)
     police: "Comic Sans MS",
+    bullesSeules: false,       // true : ni traduire ni recouvrir les bruitages et les mots du décor
     sites: [],                 // domaines où l'extension est activée
   };
 
