@@ -111,6 +111,7 @@ et recharger les onglets ouverts.
 | **Token** | celui affiché par `install.sh` |
 | **Moteur de traduction** | Chrome (par défaut) ou DeepL ; s'applique aux images suivantes |
 | **Police** | change tout de suite le texte affiché |
+| **Traduire seulement les bulles** | laisse les bruitages et les mots du décor comme sur l'image (désactivé par défaut, serveur 0.3.0 ou plus récent) ; s'applique tout de suite, sauf aux pages lues avant la mise à jour du serveur (« Vider le cache » puis recharger) |
 | **Tester la connexion** | vérifie que le serveur répond et que le token est accepté |
 | **Vider le cache** | efface les lectures et traductions gardées par l'extension |
 

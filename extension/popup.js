@@ -66,6 +66,7 @@ function initChamps() {
     $("police").append(o);
   }
   $("police").value = reglages.police;
+  $("bulles-seules").checked = reglages.bullesSeules === true;
 
   $("serveur").addEventListener("change", () => {
     const url = MT.nettoyerUrl($("serveur").value);
@@ -79,6 +80,7 @@ function initChamps() {
     $("moteur-info").textContent = "S'applique aux prochaines images (recharge la page pour tout retraduire).";
   });
   $("police").addEventListener("change", () => sauver("police", $("police").value));
+  $("bulles-seules").addEventListener("change", () => sauver("bullesSeules", $("bulles-seules").checked));
   $("cle-deepl").addEventListener("change", async () => {
     await sauver("cleDeepl", $("cle-deepl").value.trim());
     majBlocDeepl();

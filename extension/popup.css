@@ -13,6 +13,8 @@ input, select {
   border: 1px solid #d0d7de; border-radius: 6px; background: #fff; color: inherit;
 }
 input:focus, select:focus { outline: 2px solid #0969da; outline-offset: -1px; }
+.case { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: inherit; cursor: pointer; }
+.case input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #1f6feb; cursor: pointer; }
 .ligne { display: flex; gap: 6px; }
 .ligne input { flex: 1; }
 button {
