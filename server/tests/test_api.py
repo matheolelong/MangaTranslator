@@ -21,6 +21,21 @@ def test_token_obligatoire(client, images):
     assert r.status_code == 401
 
 
+def test_token_de_test(client, monkeypatch):
+    import config
+
+    def statut(token):  # requête vide : 400 = token accepté
+        return client.post("/ocr", json={}, headers={"Authorization": "Bearer " + token}).status_code
+
+    secret = "second-token-0123456789"
+    assert statut(secret) == 401
+    assert statut("") == 401  # token de test vide = coupé, pas « tout le monde passe »
+    monkeypatch.setattr(config, "TOKEN_TEST", secret)
+    assert statut(secret) == 400
+    assert statut(config.TOKEN) == 400
+    assert statut("faux") == 401
+
+
 def test_bulle_un_bloc(client, images):
     d = ocr(client, images, "bulle.png")
     assert (d["width"], d["height"]) == (900, 1300)

@@ -8,6 +8,7 @@ var MT = (() => {
     cleDeepl: "",              // clé DeepL perso (vide : DeepL passe par le serveur et sa clé)
     police: "Comic Sans MS",
     bullesSeules: false,       // true : ni traduire ni recouvrir les bruitages et les mots du décor
+    consentement: false,       // accord donné dans le popup avant d'activer un premier site
     sites: [],                 // domaines où l'extension est activée
   };
 

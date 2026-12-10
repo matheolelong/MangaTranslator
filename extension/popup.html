@@ -20,6 +20,23 @@
   </section>
   <p id="site-info" class="info"></p>
 
+  <section id="consentement" class="consentement" hidden>
+    <h2>Avant de commencer</h2>
+    <p>Sur les sites que tu actives, et seulement là, MangaTranslator envoie :</p>
+    <ul>
+      <li><strong>les images de la page</strong> au serveur indiqué ci-dessous, pour lire le texte
+        (ou, si l'image ne peut pas être téléchargée, son adresse et celle de la page) ;</li>
+      <li><strong>le texte lu</strong> à DeepL pour le traduire, seulement si tu choisis ce moteur.</li>
+    </ul>
+    <p>Ton token accompagne chaque envoi au serveur. Tes données ne sont ni vendues, ni utilisées pour
+      de la publicité. Tu peux désactiver un site à tout moment.
+      <a href="https://github.com/matheolelong/MangaTranslator/blob/main/CONFIDENTIALITE.md" target="_blank" rel="noopener">Politique de confidentialité</a></p>
+    <div class="boutons">
+      <button id="accepter" type="button">J'accepte et j'active</button>
+      <button id="refuser" type="button" class="secondaire">Refuser</button>
+    </div>
+  </section>
+
   <label for="serveur">URL du serveur</label>
   <input id="serveur" type="url" placeholder="https://matheolelong.ddns.net:8081/manga" spellcheck="false">
 

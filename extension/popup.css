@@ -32,6 +32,11 @@ button.actif:hover { background: #a40e26; }
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 10px; border: 1px solid #d0d7de; border-radius: 8px; background: #f6f8fa;
 }
+.consentement { margin-top: 8px; padding: 10px 12px; border: 1px solid #1f6feb; border-radius: 8px; background: #ddf4ff; }
+.consentement h2 { margin: 0 0 4px; font-size: 14px; }
+.consentement p { margin: 4px 0; }
+.consentement ul { margin: 4px 0; padding-left: 18px; }
+.consentement a { color: #0969da; }
 .etiquette { font-size: 11px; color: #57606a; }
 .site-nom { font-weight: 600; word-break: break-all; }
 .info { margin: 4px 0 0; font-size: 12px; color: #57606a; min-height: 1em; }

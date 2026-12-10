@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 DOSSIER = Path(__file__).resolve().parent
 
 
@@ -28,6 +28,8 @@ def lire(cle: str, defaut: str = "") -> str:
 
 
 TOKEN = lire("MT_TOKEN")
+# Second token, facultatif : donné à la vérification du Chrome Web Store (voir token-test.sh)
+TOKEN_TEST = lire("MT_TOKEN_TEST")
 DEEPL_API_KEY = lire("DEEPL_API_KEY")
 DEEPL_URL = lire("DEEPL_URL", "https://api-free.deepl.com").rstrip("/")
 HOST = lire("MT_HOST", "127.0.0.1")

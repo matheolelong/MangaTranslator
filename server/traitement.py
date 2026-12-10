@@ -255,8 +255,8 @@ def est_bulle(img: Image.Image, bloc: dict) -> bool:
     contour = max(contours, key=cv2.contourArea)
     convexite = cv2.contourArea(contour) / max(1.0, cv2.contourArea(cv2.convexHull(contour)))
     gauche, droite = zx == 0, zx + zl >= l
-    if gauche and droite:
-        return False  # blanc entre les cases
+    if zl > 0.92 * l:
+        return False  # blanc entre les cases, ou aplat de couleur large comme la case
     if gauche or droite:  # bulle coupée par le bord de la page : seulement si elle est bien blanche
         return bool(convexite >= 0.85 and fond.min() >= 240)
     return bool(convexite >= 0.75)

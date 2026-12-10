@@ -39,7 +39,7 @@ async function initSite() {
   }
   $("site-bouton").disabled = false;
   majBoutonSite();
-  $("site-bouton").addEventListener("click", async () => {
+  const basculerSite = async () => {
     const sites = reglages.sites.includes(domaineActuel)
       ? reglages.sites.filter((s) => s !== domaineActuel)
       : [...reglages.sites, domaineActuel];
@@ -48,6 +48,20 @@ async function initSite() {
     $("site-info").textContent = reglages.sites.includes(domaineActuel)
       ? "Activé : la traduction démarre sur les onglets ouverts."
       : "Désactivé : les traductions sont retirées des onglets ouverts.";
+  };
+  // Rien n'est envoyé tant qu'aucun site n'est activé : l'accord est demandé juste avant le premier
+  $("site-bouton").addEventListener("click", () => {
+    if (reglages.consentement || reglages.sites.includes(domaineActuel)) return basculerSite();
+    $("consentement").hidden = false;
+  });
+  $("accepter").addEventListener("click", async () => {
+    $("consentement").hidden = true;
+    await sauver("consentement", true);
+    await basculerSite();
+  });
+  $("refuser").addEventListener("click", () => {
+    $("consentement").hidden = true;
+    $("site-info").textContent = "Refusé : rien n'est envoyé et le site reste désactivé.";
   });
 }
 
