@@ -49,7 +49,7 @@ object ElementsReglages {
         }
         groupe.addOnButtonCheckedListener { g, id, coche ->
             if (!coche) return@addOnButtonCheckedListener
-            (g.findViewById<View>(id)?.tag as? String)?.takeIf { it != actuel }?.let(surChoix)
+            (g.findViewById<View>(id)?.tag as? String)?.let(surChoix)
         }
     }
 

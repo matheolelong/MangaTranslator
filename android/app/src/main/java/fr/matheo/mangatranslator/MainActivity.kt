@@ -681,6 +681,7 @@ ${asset("extension/content.js")}
         "sites" to stockage.sites,
         "moteur" to stockage.moteur,
         "police" to stockage.police,
+        "bullesSeules" to stockage.bullesSeules,
     )
 
     private fun ouvrirReglages() {

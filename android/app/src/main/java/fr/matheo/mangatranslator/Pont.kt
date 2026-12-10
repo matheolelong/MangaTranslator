@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
  *
  * Le script injecté vit dans le même monde JavaScript que le site : n'importe quel
  * script de la page peut donc aussi parler à mtPont. D'où les garde-fous :
- * seulement le cadre principal, le token n'est jamais renvoyé, la page ne peut
+ * seulement le cadre principal, le token et la clé DeepL ne sont jamais renvoyés, la page ne peut
  * écrire que dans le cache des traductions, et l'OCR ne marche que sur les sites activés.
  */
 class Pont(
@@ -115,7 +115,7 @@ class Pont(
         val res = JSONObject()
         val liste = if (cles == null) REGLAGES_LISIBLES else (0 until cles.length()).map { cles.optString(it) }
         for (cle in liste) {
-            if (cle !in REGLAGES_LISIBLES && !cle.startsWith("tr:")) continue // jamais le token
+            if (cle !in REGLAGES_LISIBLES && !cle.startsWith("tr:")) continue // jamais le token ni la clé DeepL
             stockage.lire(cle)?.let { res.put(cle, it) }
         }
         // Moteur de traduction : DeepL par défaut dans l'app (voir Stockage.MOTEURS)
@@ -151,6 +151,6 @@ class Pont(
     }
 
     companion object {
-        private val REGLAGES_LISIBLES = listOf("serveur", "moteur", "police", "sites")
+        private val REGLAGES_LISIBLES = listOf("serveur", "moteur", "police", "sites", "bullesSeules")
     }
 }

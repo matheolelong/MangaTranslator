@@ -175,6 +175,8 @@ dans lequel le code de l'extension sera injecté. Compilé par GitHub Actions
 
 - **Installer / mettre à jour** : ouvrir sur le téléphone
   <https://github.com/matheolelong/MangaTranslator/releases/download/android/MangaTranslator.apk>
+- **Réglages** : comme l'extension, dont la clé API DeepL perso (facultative, gardée sur le téléphone et
+  envoyée seulement à DeepL) et « Traduire seulement les bulles ».
 - **Signature** : secrets du dépôt `MT_KEYSTORE_BASE64` et `MT_KEYSTORE_PASSWORD`
   (clé gardée sur le serveur dans `~/.config/mangatranslator/`, jamais dans le dépôt).
   Sans eux, l'APK est signé avec une clé jetable et il faut désinstaller avant chaque mise à jour.

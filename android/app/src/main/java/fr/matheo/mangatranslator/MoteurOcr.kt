@@ -65,13 +65,57 @@ class MoteurOcr(private val stockage: Stockage, private val userAgent: String) {
 
     fun traduireDeepL(textes: List<String>): JSONArray {
         val resultat = JSONArray()
+        val cle = stockage.cleDeepl
         for (paquet in textes.chunked(50)) { // 50 textes max par appel DeepL
+            if (cle.isNotEmpty()) {
+                deeplDirect(cle, paquet).forEach { resultat.put(it) }
+                continue
+            }
             val corps = JSONObject().put("texts", JSONArray(paquet)).put("target", "fr")
             val res = appelServeur("/translate", corps.toString().toByteArray(), "application/json")
             val t = res.getJSONArray("translations")
             for (i in 0 until t.length()) resultat.put(t.get(i))
         }
         return resultat
+    }
+
+    /** Appel direct à DeepL avec la clé perso, sans passer par le serveur (comme background.js). */
+    private fun deeplDirect(cle: String, textes: List<String>): List<String> {
+        if (!Stockage.cleDeeplValide(cle)) throw ErreurOcr("clé DeepL perso invalide (vérifie les réglages ⚙)", true)
+        val corps = JSONObject().put("text", JSONArray(textes)).put("source_lang", "EN").put("target_lang", "FR")
+            .toString().toByteArray()
+        val c = URL(Stockage.urlDeepl(cle) + "/v2/translate").openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.connectTimeout = 15000
+            c.readTimeout = 30000
+            c.useCaches = false
+            c.setRequestProperty("Authorization", "DeepL-Auth-Key $cle")
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setFixedLengthStreamingMode(corps.size)
+            val (statut, reponse) = try {
+                c.outputStream.use { it.write(corps) }
+                val s = c.responseCode
+                s to (if (s == 200) c.inputStream.use { it.readBytes().decodeToString() } else "")
+            } catch (e: SocketTimeoutException) {
+                throw ErreurOcr("délai dépassé")
+            } catch (e: IOException) {
+                throw ErreurOcr("DeepL injoignable")
+            }
+            when (statut) {
+                200 -> Unit
+                403 -> throw ErreurOcr("clé DeepL perso refusée (vérifie les réglages ⚙)", true)
+                456 -> throw ErreurOcr("quota DeepL du mois épuisé (clé perso)", true)
+                429 -> throw ErreurOcr("trop de requêtes, réessaie plus tard")
+                else -> throw ErreurOcr("erreur $statut")
+            }
+            val t = JSONObject(reponse).optJSONArray("translations")
+            if (t == null || t.length() != textes.size) throw ErreurOcr("réponse incomplète")
+            return (0 until t.length()).map { t.getJSONObject(it).getString("text") }
+        } finally {
+            c.disconnect()
+        }
     }
 
     // ------------------------------------------------------------- utilitaires

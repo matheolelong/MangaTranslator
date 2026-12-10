@@ -79,6 +79,14 @@ class Stockage private constructor(context: Context) : SQLiteOpenHelper(context,
     val police: String
         get() = (lire("police") as? String)?.takeIf { it in POLICES } ?: POLICE_COMIC
 
+    /** Clé API DeepL perso, facultative (vide : clé du serveur). Jamais transmise à la page. */
+    val cleDeepl: String
+        get() = (lire("cleDeepl") as? String)?.trim() ?: ""
+
+    /** Ni traduire ni recouvrir les bruitages et les mots du décor (filtre fait par content.js). */
+    val bullesSeules: Boolean
+        get() = lire("bullesSeules") as? Boolean ?: false
+
     val bloquerPubs: Boolean
         get() = lire("bloquerPubs") as? Boolean ?: true
 
@@ -116,13 +124,20 @@ class Stockage private constructor(context: Context) : SQLiteOpenHelper(context,
 
         /**
          * Moteurs de traduction proposés dans les réglages. Les clés sont celles de
-         * content.js : "deepl" passe par le serveur (/translate), "chrome" par l'API
+         * content.js : "deepl" passe par la clé perso ou le serveur (/translate), "chrome" par l'API
          * Translator, remplacée dans l'app par ML Kit (pont.js → Traduction.kt).
          */
         val MOTEURS = linkedMapOf(
-            "deepl" to "DeepL (via le serveur)",
+            "deepl" to "DeepL (clé perso, sinon celle du serveur)",
             "chrome" to "Google sur le téléphone (hors ligne, ML Kit)",
         )
+
+        /** Même règle que MT.urlDeepl() : clé gratuite (se termine par « :fx ») → api-free, sinon API Pro. */
+        fun urlDeepl(cle: String): String =
+            if (cle.endsWith(":fx")) "https://api-free.deepl.com" else "https://api.deepl.com"
+
+        /** Une clé mal copiée (accent, espace…) ferait échouer l'en-tête HTTP, avec la clé dans le message. */
+        fun cleDeeplValide(cle: String): Boolean = cle.isNotEmpty() && cle.all { it in '!'..'~' }
 
         /** Même règle que MT.domaine() : sans « www. », en minuscules. */
         fun domaine(hote: String?): String = (hote ?: "").lowercase().removePrefix("www.")

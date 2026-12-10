@@ -19,6 +19,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -31,9 +32,9 @@ class ReglagesActivity : AppCompatActivity() {
     private lateinit var stockage: Stockage
     private lateinit var serveur: EditText
     private lateinit var token: EditText
+    private lateinit var cleDeepl: EditText
     private lateinit var resultat: TextView
     private var domaine = ""
-    private var tokenVisible = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,22 +56,24 @@ class ReglagesActivity : AppCompatActivity() {
 
         serveur = findViewById(R.id.serveur)
         token = findViewById(R.id.token)
+        cleDeepl = findViewById(R.id.cle_deepl)
         resultat = findViewById(R.id.resultat)
 
         initSite()
 
         serveur.setText(stockage.serveur)
         token.setText(stockage.token)
-        findViewById<ImageButton>(R.id.token_voir).setOnClickListener {
-            tokenVisible = !tokenVisible
-            token.inputType = InputType.TYPE_CLASS_TEXT or
-                if (tokenVisible) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD
-            token.typeface = ResourcesPoppins.moyenne(this)
-            token.setSelection(token.text.length)
-        }
+        cleDeepl.setText(stockage.cleDeepl)
+        boutonVoir(R.id.token_voir, token)
+        boutonVoir(R.id.cle_deepl_voir, cleDeepl)
 
         initMoteurs()
         initPolices()
+
+        findViewById<MaterialSwitch>(R.id.bulles_seules).apply {
+            isChecked = stockage.bullesSeules
+            setOnCheckedChangeListener { _, oui -> stockage.ecrire("bullesSeules", oui) }
+        }
 
         findViewById<MaterialSwitch>(R.id.bloquer_pubs).apply {
             isChecked = stockage.bloquerPubs
@@ -81,6 +84,18 @@ class ReglagesActivity : AppCompatActivity() {
         findViewById<Button>(R.id.vider).setOnClickListener {
             val n = stockage.viderCache()
             afficherResultat("Cache vidé ($n entrée${if (n > 1) "s" else ""}).", ok = true)
+        }
+    }
+
+    /** Œil à droite d'un champ secret : affiche ou masque son contenu. */
+    private fun boutonVoir(idBouton: Int, champ: EditText) {
+        var visible = false
+        findViewById<ImageButton>(idBouton).setOnClickListener {
+            visible = !visible
+            champ.inputType = InputType.TYPE_CLASS_TEXT or
+                if (visible) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD
+            champ.typeface = ResourcesPoppins.moyenne(this)
+            champ.setSelection(champ.text.length)
         }
     }
 
@@ -95,6 +110,7 @@ class ReglagesActivity : AppCompatActivity() {
             mapOf(
                 "serveur" to serveur.text.toString().trim().trimEnd('/'),
                 "token" to token.text.toString().trim(),
+                "cleDeepl" to cleDeepl.text.toString().trim(),
             )
         )
     }
@@ -130,9 +146,15 @@ class ReglagesActivity : AppCompatActivity() {
 
     // ------------------------------------------------------- listes de choix
 
+    private fun majBlocDeepl() {
+        findViewById<View>(R.id.bloc_deepl).visibility = if (stockage.moteur == "deepl") View.VISIBLE else View.GONE
+    }
+
     private fun initMoteurs() {
+        majBlocDeepl()
         ElementsReglages.moteurs(findViewById(R.id.moteurs), stockage.moteur) { cle ->
             stockage.ecrire("moteur", cle)
+            majBlocDeepl()
             findViewById<TextView>(R.id.moteur_info).apply {
                 visibility = View.VISIBLE
                 text = "S'applique aux prochaines images (recharge la page pour tout retraduire)."
@@ -165,6 +187,7 @@ class ReglagesActivity : AppCompatActivity() {
         val base = stockage.serveur
         val cle = stockage.token
         val moteur = stockage.moteur
+        val clePerso = stockage.cleDeepl
         Thread {
             val lignes = mutableListOf<String>()
             var ok = true
@@ -178,15 +201,17 @@ class ReglagesActivity : AppCompatActivity() {
 
                 // 2. Route protégée : 401 = mauvais token ; 400 = token accepté (requête vide volontaire)
                 if (cle.isEmpty()) throw Exception("Token vide")
-                val (s2, _) = appeler("$base/ocr", cle, "{}")
+                val (s2, _) = appeler("$base/ocr", "Bearer $cle", "{}")
                 if (s2 == 401) throw Exception("Token refusé par le serveur")
                 if (s2 != 400) throw Exception("/ocr a répondu $s2")
                 lignes += "✔ Token accepté"
 
                 // 3. Moteur de traduction choisi
-                if (moteur == "deepl") {
+                if (moteur == "deepl" && clePerso.isNotEmpty()) {
+                    lignes += testerClePerso(clePerso)
+                } else if (moteur == "deepl") {
                     val corps = JSONObject().put("texts", JSONArray(listOf("Hello! How are you?"))).put("target", "fr")
-                    val (s3, c3) = appeler("$base/translate", cle, corps.toString())
+                    val (s3, c3) = appeler("$base/translate", "Bearer $cle", corps.toString())
                     if (s3 != 200) {
                         val detail = try { JSONObject(c3).optString("detail") } catch (e: Exception) { "" }
                         throw Exception("DeepL : ${detail.ifEmpty { "erreur $s3" }}")
@@ -209,14 +234,26 @@ class ReglagesActivity : AppCompatActivity() {
         }.start()
     }
 
+    /** Vérifie la clé perso avec /v2/usage (ne consomme pas de caractères). */
+    private fun testerClePerso(cle: String): String {
+        if (!Stockage.cleDeeplValide(cle)) throw Exception("Clé DeepL perso invalide (mal copiée ?)")
+        val (statut, corps) = appeler(Stockage.urlDeepl(cle) + "/v2/usage", "DeepL-Auth-Key $cle", null, "DeepL")
+        if (statut == 403) throw Exception("Clé DeepL perso refusée")
+        if (statut != 200) throw Exception("Clé DeepL perso : erreur $statut")
+        val u = JSONObject(corps)
+        val utilises = "%,d".format(Locale.FRANCE, u.optLong("character_count"))
+        val limite = "%,d".format(Locale.FRANCE, u.optLong("character_limit"))
+        return "✔ Clé DeepL perso acceptée ($utilises / $limite caractères ce mois-ci)"
+    }
+
     /** (statut HTTP, corps) ; POST JSON si corps != null. */
-    private fun appeler(url: String, cle: String?, corps: String?): Pair<Int, String> {
+    private fun appeler(url: String, autorisation: String?, corps: String?, nom: String = "Serveur"): Pair<Int, String> {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 8000
             c.readTimeout = 20000
             c.useCaches = false
-            if (cle != null) c.setRequestProperty("Authorization", "Bearer $cle")
+            if (autorisation != null) c.setRequestProperty("Authorization", autorisation)
             if (corps != null) {
                 c.requestMethod = "POST"
                 c.doOutput = true
@@ -227,7 +264,7 @@ class ReglagesActivity : AppCompatActivity() {
             val flux = if (statut in 200..299) c.inputStream else c.errorStream
             return statut to (flux?.use { it.readBytes().decodeToString() } ?: "")
         } catch (e: IOException) {
-            throw Exception("Serveur injoignable : ${e.message}")
+            throw Exception("$nom injoignable : ${e.message}")
         } finally {
             c.disconnect()
         }

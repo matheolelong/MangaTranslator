@@ -80,6 +80,7 @@ class CapturesTest {
         }
         racine.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.site_actif).isChecked = true
         racine.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.bloquer_pubs).isChecked = true
+        racine.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.bulles_seules).isChecked = true
         racine.findViewById<android.widget.EditText>(R.id.serveur).setText(Stockage.SERVEUR_DEFAUT)
         racine.findViewById<android.widget.EditText>(R.id.token).setText("exemple-de-token")
         ElementsReglages.moteurs(racine.findViewById(R.id.moteurs), "deepl") {}

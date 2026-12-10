@@ -118,6 +118,103 @@
                 style="@style/Info"
                 android:visibility="gone" />
 
+            <LinearLayout
+                android:id="@+id/bloc_deepl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/carte"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_marginTop="12dp"
+                            android:labelFor="@+id/cle_deepl"
+                            android:text="Clé API DeepL perso (facultatif)"
+                            android:textColor="@color/texte_doux"
+                            android:textSize="12sp" />
+
+                        <EditText
+                            android:id="@+id/cle_deepl"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@null"
+                            android:fontFamily="@font/poppins_medium"
+                            android:hint="Vide : clé du serveur"
+                            android:importantForAutofill="no"
+                            android:inputType="textPassword"
+                            android:paddingStart="14dp"
+                            android:paddingTop="2dp"
+                            android:paddingEnd="14dp"
+                            android:paddingBottom="12dp"
+                            android:singleLine="true"
+                            android:textColor="@color/texte"
+                            android:textColorHint="#6B6B6B"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <ImageButton
+                        android:id="@+id/cle_deepl_voir"
+                        style="@style/BoutonIcone"
+                        android:layout_marginEnd="6dp"
+                        android:contentDescription="Afficher / masquer la clé DeepL"
+                        android:src="@drawable/ic_oeil"
+                        android:tint="@color/texte_doux" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/carte"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/poppins_semibold"
+                        android:text="Traduire seulement les bulles"
+                        android:textColor="@color/texte"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Les bruitages et les petits mots du décor restent comme sur l'image"
+                        android:textColor="@color/texte_doux"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/bulles_seules"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="Traduire seulement les bulles" />
+            </LinearLayout>
+
             <TextView
                 style="@style/Etiquette"
                 android:text="Police des bulles" />
