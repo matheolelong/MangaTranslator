@@ -90,7 +90,7 @@ async function jonction(srcHaut, srcBas) {
 async function etat() {
   const debut = performance.now();
   await MoteurOCR.pret();
-  return { moteurs: MoteurOCR.nombreMoteurs(), ms: Math.round(performance.now() - debut) };
+  return { fils: MoteurOCR.fils(), ms: Math.round(performance.now() - debut) };
 }
 
 chrome.runtime.onMessage.addListener((msg, _envoyeur, repondre) => {

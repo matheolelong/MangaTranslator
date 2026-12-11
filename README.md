@@ -14,9 +14,14 @@ Extension Chrome perso qui traduit en français le texte anglais des images d'un
 Hors périmètre : images dans un `<canvas>` ou en image de fond CSS, onomatopées très stylisées.
 
 ```
-server/      serveur OCR (Python, FastAPI)
-extension/   extension Chrome (Manifest V3, JavaScript simple, sans build)
+server/            serveur OCR (Python, FastAPI)
+extension/         extension Chrome (Manifest V3, JavaScript simple, sans build)
+extension-locale/  la même extension, sans serveur : OCR dans Chrome (icône verte)
 ```
+
+**Version sans serveur** : `extension-locale/` lit le texte des images directement dans Chrome
+(mêmes modèles, mêmes résultats que le serveur, en plus lent). Pas d'URL ni de token ; DeepL
+demande sa propre clé. Voir [`extension-locale/README.md`](extension-locale/README.md).
 
 ---
 

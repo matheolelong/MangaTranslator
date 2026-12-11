@@ -1,7 +1,8 @@
 // Travailleur OCR : la même chaîne que RapidOCR 1.4.4 côté serveur (server/moteur.py), en JavaScript.
-// Chargé dans un Worker du bac à sable, après onnxruntime-web (ort), opencv.js (cv) et clipper.js.
+// Chargé dans un Worker du bac à sable, après opencv.js (cv), clipper.js et traitement.js.
+// Les modèles tournent ailleurs (inference.js, plusieurs fils) : on leur envoie les tenseurs préparés.
 // Chaque étape reprend le code Python d'origine ; les noms Python sont rappelés en commentaire.
-/* global ort, cv, ClipperLib, Traitement */
+/* global cv, ClipperLib, Traitement */
 "use strict";
 
 const REGLAGES = {
@@ -21,8 +22,6 @@ const REGLAGES = {
   scoreMin: 0.5,        // SCORE_MIN (moteur.py)
 };
 
-let det = null;
-let rec = null;
 let caracteres = null;
 
 // ------------------------------------------------------------ arrondis Python
@@ -43,18 +42,23 @@ async function opencvPret() {
   else if (!cv.Mat) await new Promise((ok) => { cv.onRuntimeInitialized = ok; });
 }
 
-async function demarrer({ detOctets, recOctets, listeCaracteres, wasm, mjs, mots }) {
+async function demarrer({ listeCaracteres, mots }) {
   Traitement.chargerMots(mots);
-  ort.env.wasm.numThreads = 1; // un moteur = un fil ; plusieurs travailleurs en parallèle
-  ort.env.wasm.wasmPaths = { mjs, wasm };
-  const options = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
-  [det, rec] = await Promise.all([
-    ort.InferenceSession.create(new Uint8Array(detOctets), options),
-    ort.InferenceSession.create(new Uint8Array(recOctets), options),
-    opencvPret(),
-  ]);
+  await opencvPret();
   // CTCLabelDecode.get_character : « blank » en tête, espace à la fin
   caracteres = ["blank", ...listeCaracteres, " "];
+}
+
+// Demande d'inférence, relayée par le bac à sable jusqu'à inference.js
+let numeroDemande = 0;
+const demandes = new Map();
+
+function inferer(modele, tenseur, dims) {
+  return new Promise((ok, ko) => {
+    const n = ++numeroDemande;
+    demandes.set(n, { ok, ko });
+    self.postMessage({ inference: n, modele, donnees: tenseur.buffer, dims }, [tenseur.buffer]);
+  });
 }
 
 // ------------------------------------------------------- utilitaires opencv
@@ -131,7 +135,7 @@ function entreeDetection(img, garder) {
   if (rh <= 0 || rw <= 0) return null;
   const petite = garder(new cv.Mat());
   cv.resize(img, petite, new cv.Size(rw, rh), 0, 0, cv.INTER_LINEAR);
-  return new ort.Tensor("float32", versTenseur(petite), [1, 3, rh, rw]);
+  return { donnees: versTenseur(petite), dims: [1, 3, rh, rw] };
 }
 
 // DBPostProcess.get_mini_boxes : rectangle d'aire minimale, coins dans l'ordre de RapidOCR
@@ -274,10 +278,9 @@ function trierBoites(boites) {
 async function detecter(img) {
   const tenseur = avecMats((garder) => entreeDetection(img, garder));
   if (!tenseur) return [];
-  const sortie = await det.run({ [det.inputNames[0]]: tenseur });
-  const pred = sortie[det.outputNames[0]];
+  const pred = await inferer("det", tenseur.donnees, tenseur.dims);
   const [, , ph, pw] = pred.dims;
-  const boites = boitesDeCarte(pred.data, pw, ph, img.cols, img.rows);
+  const boites = boitesDeCarte(new Float32Array(pred.donnees), pw, ph, img.cols, img.rows);
   return trierBoites(filtrerBoites(boites, img.rows, img.cols));
 }
 
@@ -347,10 +350,10 @@ async function lire(morceaux) {
         tenseur.set(versTenseur(petite, L), k * 3 * H * L);
       });
     });
-    const sortie = await rec.run({ [rec.inputNames[0]]: new ort.Tensor("float32", tenseur, [lot.length, 3, H, L]) });
-    const p = sortie[rec.outputNames[0]];
+    const p = await inferer("rec", tenseur, [lot.length, 3, H, L]);
     const [, pas, nbClasses] = p.dims;
-    lot.forEach((i, k) => { res[i] = decoderCTC(p.data, pas, nbClasses, k); });
+    const probas = new Float32Array(p.donnees);
+    lot.forEach((i, k) => { res[i] = decoderCTC(probas, pas, nbClasses, k); });
   }
   return res;
 }
@@ -401,6 +404,12 @@ async function lignesBrutes({ largeur, hauteur, pixels }) {
 }
 
 self.onmessage = async ({ data }) => {
+  if (data.inference) { // réponse à une demande d'inférence
+    const d = demandes.get(data.inference);
+    demandes.delete(data.inference);
+    if (d) data.ok ? d.ok(data.res) : d.ko(new Error(data.erreur));
+    return;
+  }
   const { id, type } = data;
   try {
     let res;

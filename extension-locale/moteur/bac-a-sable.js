@@ -1,6 +1,7 @@
 // Bac à sable : crée les travailleurs OCR et leur distribue les images, un à la fois chacun.
-// Les scripts (ort, opencv, clipper, ocr-travail) arrivent en texte depuis la page parente,
+// Les scripts (opencv, clipper, traitement, ocr-travail) arrivent en texte depuis la page parente,
 // car une page sandbox n'a pas le droit de lire les fichiers de l'extension elle-même.
+// Les inférences demandées par les travailleurs sont relayées à la page parente (inference.js).
 "use strict";
 
 let travailleurs = [];
@@ -19,6 +20,7 @@ function creer(code, init) {
   const url = URL.createObjectURL(new Blob(code, { type: "text/javascript" }));
   const t = { worker: new Worker(url), attente: new Map(), libre: false };
   t.worker.onmessage = ({ data }) => {
+    if (data.inference) return relayerInference(t, data);
     const p = t.attente.get(data.id);
     if (!p) return;
     t.attente.delete(data.id);
@@ -32,6 +34,23 @@ function creer(code, init) {
   return t;
 }
 
+// Inférence : travailleur → ici → page parente → inference.js, puis le chemin inverse
+let numeroRelais = 0;
+const relais = new Map();
+
+function relayerInference(t, { inference, modele, donnees, dims }) {
+  const n = ++numeroRelais;
+  relais.set(n, { t, inference });
+  window.parent.postMessage({ inference: n, modele, donnees, dims }, "*", [donnees]);
+}
+
+function reponseInference({ inference, ok, res, erreur }) {
+  const r = relais.get(inference);
+  if (!r) return;
+  relais.delete(inference);
+  r.t.worker.postMessage({ inference: r.inference, ok, res, erreur }, res?.donnees ? [res.donnees] : []);
+}
+
 function suivant() {
   for (const t of travailleurs) {
     if (!t.libre || !file.length) continue;
@@ -43,13 +62,8 @@ function suivant() {
   }
 }
 
-async function demarrer({ scripts, mjs, wasm, detOctets, recOctets, listeCaracteres, mots, nombre }) {
-  const url = (texte, type) => URL.createObjectURL(new Blob([texte], { type }));
-  const init = {
-    detOctets, recOctets, listeCaracteres, mots,
-    mjs: url(mjs, "text/javascript"),
-    wasm: URL.createObjectURL(new Blob([wasm], { type: "application/wasm" })),
-  };
+async function demarrer({ scripts, listeCaracteres, mots, nombre }) {
+  const init = { listeCaracteres, mots };
   travailleurs = Array.from({ length: nombre }, () => creer(scripts, init));
   await Promise.all(travailleurs.map((t) => t.pret));
   suivant();
@@ -83,7 +97,9 @@ async function analyser({ largeur, hauteur, pixels }) {
 }
 
 window.addEventListener("message", async ({ data, source }) => {
-  if (source !== window.parent || !data?.id) return;
+  if (source !== window.parent) return;
+  if (data?.inference) return reponseInference(data);
+  if (!data?.id) return;
   const repondre = (contenu) => window.parent.postMessage({ id: data.id, ...contenu }, "*");
   try {
     let res;

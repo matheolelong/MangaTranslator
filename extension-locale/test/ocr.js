@@ -7,6 +7,18 @@
     let t = performance.now();
     await MoteurOCR.pret();
     res.demarrage = Math.round(performance.now() - t);
+    res.fils = MoteurOCR.fils();
+    // ?suite=1 : une image après l'autre (temps d'une page seule, sans file d'attente)
+    if (new URLSearchParams(location.search).get("suite")) {
+      const analyse = new URLSearchParams(location.search).get("mode") === "analyser";
+      for (const u of urls) {
+        const bitmap = await createImageBitmap(await (await fetch(u)).blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+        const d = performance.now();
+        res.images[u] = analyse ? { ...(await MoteurOCR.analyser(bitmap)) } : { lignes: await MoteurOCR.lignes(bitmap) };
+        res.images[u].ms = Math.round(performance.now() - d);
+      }
+      urls.length = 0;
+    }
     t = performance.now();
     await Promise.all(urls.map(async (u) => {
       const blob = await (await fetch(u)).blob();

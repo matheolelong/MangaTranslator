@@ -157,7 +157,8 @@ async function tester() {
     const rep = await chrome.runtime.sendMessage({ type: "etat-moteur" });
     if (!rep?.ok) throw new Error(rep?.erreur || "pas de réponse");
     const s = (rep.res.ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
-    lignes.push(`✔ Moteur OCR prêt sur cet ordinateur (${rep.res.moteurs} en parallèle, ${s} s)`);
+    const fils = rep.res.fils > 1 ? `${rep.res.fils} fils de calcul` : "1 fil de calcul";
+    lignes.push(`✔ Moteur OCR prêt sur cet ordinateur (${fils}, ${s} s)`);
   } catch (e) {
     ok = false;
     lignes.push("✘ Moteur OCR : " + e.message);
