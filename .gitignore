@@ -20,3 +20,6 @@ server/cache/
 # Images générées par les tests
 server/tests/images/
 server/modeles/
+
+# …sauf les modèles embarqués dans l'extension sans serveur
+!extension-locale/modeles/*.onnx

@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "MangaTranslator (sans serveur)",
+  "version": "0.1.0",
+  "description": "Traduit en français le texte anglais des scans manga / manhwa / webtoon, directement dans Chrome, sans serveur.",
+  "permissions": ["storage", "unlimitedStorage", "alarms", "offscreen"],
+  "host_permissions": ["<all_urls>"],
+  "sandbox": { "pages": ["moteur/bac-a-sable.html"] },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+    "sandbox": "sandbox allow-scripts; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; child-src blob:; connect-src blob: data:; default-src 'none'"
+  }
+}
