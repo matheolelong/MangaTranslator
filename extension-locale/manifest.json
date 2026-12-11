@@ -1,13 +1,46 @@
 {
   "manifest_version": 3,
-  "name": "MangaTranslator (sans serveur)",
+  "name": "MangaTranslator sans serveur",
   "version": "0.1.0",
-  "description": "Traduit en français le texte anglais des scans manga / manhwa / webtoon, directement dans Chrome, sans serveur.",
+  "description": "Traduit en français le texte anglais des scans manga / manhwa / webtoon, par-dessus l'image. Lecture du texte sur l'ordinateur, sans serveur.",
   "permissions": ["storage", "unlimitedStorage", "alarms", "offscreen"],
   "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["commun.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
   "sandbox": { "pages": ["moteur/bac-a-sable.html"] },
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
     "sandbox": "sandbox allow-scripts; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; child-src blob:; connect-src blob: data:; default-src 'none'"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "MangaTranslator sans serveur",
+    "default_icon": {
+      "16": "icones/icone16.png",
+      "32": "icones/icone32.png",
+      "48": "icones/icone48.png",
+      "128": "icones/icone128.png"
+    }
+  },
+  "icons": {
+    "16": "icones/icone16.png",
+    "32": "icones/icone32.png",
+    "48": "icones/icone48.png",
+    "128": "icones/icone128.png"
+  },
+  "commands": {
+    "basculer": {
+      "suggested_key": { "default": "Alt+T" },
+      "description": "Montrer / cacher les traductions"
+    }
   }
 }

@@ -1,0 +1,52 @@
+* { box-sizing: border-box; }
+body {
+  width: 330px; margin: 0; padding: 14px 16px 12px;
+  font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+  color: #1f2328; background: #fff;
+}
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+header img { width: 24px; height: 24px; }
+h1 { font-size: 16px; margin: 0; }
+label { display: block; margin: 10px 0 4px; font-weight: 600; font-size: 12px; color: #57606a; }
+input, select {
+  width: 100%; padding: 6px 8px; font: inherit;
+  border: 1px solid #d0d7de; border-radius: 6px; background: #fff; color: inherit;
+}
+input:focus, select:focus { outline: 2px solid #0969da; outline-offset: -1px; }
+.case { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: inherit; cursor: pointer; }
+.case input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #1f6feb; cursor: pointer; }
+.ligne { display: flex; gap: 6px; }
+.ligne input { flex: 1; }
+button {
+  padding: 7px 10px; font: inherit; font-weight: 600; cursor: pointer;
+  border: 1px solid #1f6feb; border-radius: 6px; background: #1f6feb; color: #fff;
+}
+button:hover:not(:disabled) { background: #1158c7; }
+button:disabled { opacity: .5; cursor: default; }
+button.secondaire, button.petit { background: #f6f8fa; color: #1f2328; border-color: #d0d7de; }
+button.secondaire:hover, button.petit:hover { background: #eaeef2 !important; }
+button.petit { padding: 4px 8px; }
+button.actif { background: #cf222e; border-color: #cf222e; }
+button.actif:hover { background: #a40e26; }
+.site {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px; border: 1px solid #d0d7de; border-radius: 8px; background: #f6f8fa;
+}
+.consentement { margin-top: 8px; padding: 10px 12px; border: 1px solid #1f6feb; border-radius: 8px; background: #ddf4ff; }
+.consentement h2 { margin: 0 0 4px; font-size: 14px; }
+.consentement p { margin: 4px 0; }
+.consentement ul { margin: 4px 0; padding-left: 18px; }
+.consentement a { color: #0969da; }
+.etiquette { font-size: 11px; color: #57606a; }
+.site-nom { font-weight: 600; word-break: break-all; }
+.info { margin: 4px 0 0; font-size: 12px; color: #57606a; min-height: 1em; }
+.boutons { display: flex; gap: 8px; margin-top: 14px; }
+.boutons button { flex: 1; }
+.resultat { margin: 10px 0 0; white-space: pre-line; min-height: 1em; }
+.resultat.ok { color: #1a7f37; }
+.resultat.erreur { color: #cf222e; }
+footer { margin-top: 10px; font-size: 11px; color: #8c959f; text-align: center; }
+.sans-serveur {
+  margin-left: 4px; padding: 1px 6px; border-radius: 9px; vertical-align: 2px;
+  font-size: 10px; font-weight: 600; background: #1a7f37; color: #fff;
+}

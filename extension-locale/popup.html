@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>MangaTranslator</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icones/icone32.png" alt="">
+    <h1>MangaTranslator <span class="sans-serveur">sans serveur</span></h1>
+  </header>
+
+  <section class="site">
+    <div>
+      <div class="etiquette">Site actuel</div>
+      <div id="site-nom" class="site-nom">—</div>
+    </div>
+    <button id="site-bouton" type="button" disabled>Activer sur ce site</button>
+  </section>
+  <p id="site-info" class="info"></p>
+
+  <section id="consentement" class="consentement" hidden>
+    <h2>Avant de commencer</h2>
+    <p>Sur les sites que tu actives, et seulement là, MangaTranslator lit le texte des images
+      <strong>sur ton ordinateur</strong> : les images ne sont envoyées nulle part.</p>
+    <ul>
+      <li>Avec la traduction Chrome, rien ne quitte ton ordinateur.</li>
+      <li>Avec DeepL, <strong>le texte lu</strong> est envoyé à DeepL avec ta clé, pour le traduire.</li>
+    </ul>
+    <p>Tes données ne sont ni vendues, ni utilisées pour de la publicité. Tu peux désactiver un site
+      à tout moment.
+      <a href="https://github.com/matheolelong/MangaTranslator/blob/main/extension-locale/CONFIDENTIALITE.md" target="_blank" rel="noopener">Politique de confidentialité</a></p>
+    <div class="boutons">
+      <button id="accepter" type="button">J'accepte et j'active</button>
+      <button id="refuser" type="button" class="secondaire">Refuser</button>
+    </div>
+  </section>
+
+  <label for="moteur">Moteur de traduction</label>
+  <select id="moteur">
+    <option value="chrome">Chrome (intégré, gratuit, local)</option>
+    <option value="deepl">DeepL (avec ta clé)</option>
+  </select>
+  <p id="moteur-info" class="info"></p>
+
+  <div id="bloc-deepl" hidden>
+    <label for="cle-deepl">Clé API DeepL</label>
+    <div class="ligne">
+      <input id="cle-deepl" type="password" placeholder="clé gratuite sur deepl.com/pro-api" spellcheck="false" autocomplete="off">
+      <button id="cle-deepl-voir" type="button" class="petit" title="Afficher / masquer">👁</button>
+    </div>
+    <p id="cle-deepl-info" class="info"></p>
+  </div>
+
+  <label for="police">Police</label>
+  <select id="police"></select>
+
+  <label class="case" for="bulles-seules">
+    <input id="bulles-seules" type="checkbox">
+    Traduire seulement les bulles
+  </label>
+  <p class="info">Les bruitages et les petits mots du décor restent comme sur l'image d'origine.</p>
+
+  <div class="boutons">
+    <button id="tester" type="button">Tester</button>
+    <button id="vider" type="button" class="secondaire">Vider le cache</button>
+  </div>
+  <p id="resultat" class="resultat" role="status"></p>
+
+  <footer>Alt+T : montrer / cacher les traductions</footer>
+  <script src="commun.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

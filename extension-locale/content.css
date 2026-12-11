@@ -1,0 +1,95 @@
+/* Calque de MangaTranslator. Tout est remis à zéro (all: initial) pour que
+   le CSS du site ne nous touche pas, et pointer-events:none pour que les clics
+   passent à travers vers le lecteur. */
+.mt-calque {
+  all: initial !important;
+  position: absolute !important;
+  display: block !important;
+  pointer-events: none !important;
+  container-type: size !important;
+  overflow: hidden !important; /* une bulle à cheval sur 2 images : chaque calque montre sa moitié */
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  user-select: none !important;
+}
+.mt-calque.mt-cache { display: none !important; }
+
+.mt-bloc, .mt-mesure {
+  all: initial !important;
+  position: absolute !important;
+  box-sizing: border-box !important;
+  pointer-events: none !important;
+  padding: 0.12em 0.18em !important;
+  line-height: 1.12 !important;
+  text-align: center !important;
+  font-weight: 600 !important;
+  overflow-wrap: break-word !important;
+  hyphens: auto !important;
+  white-space: normal !important;
+}
+.mt-bloc {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0.45em !important;
+}
+
+/* Bloc caché servant à mesurer la taille de police (hors écran) */
+.mt-mesure {
+  display: block !important;
+  left: -100000px !important;
+  top: 0 !important;
+  visibility: hidden !important;
+}
+
+/* Bouton « Activer la traduction » et messages flottants : seuls éléments cliquables */
+.mt-bouton {
+  all: initial !important;
+  position: fixed !important;
+  right: 16px !important;
+  bottom: 16px !important;
+  z-index: 2147483647 !important;
+  max-width: 340px !important;
+  padding: 10px 14px !important;
+  border-radius: 8px !important;
+  background: #2563eb !important;
+  color: #fff !important;
+  font: 600 14px/1.35 system-ui, "Segoe UI", sans-serif !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+  cursor: pointer !important;
+  pointer-events: auto !important;
+}
+.mt-bouton:disabled { background: #475569 !important; cursor: progress !important; }
+.mt-bouton.mt-avis { background: #b45309 !important; bottom: 70px !important; }
+
+/* Pastille d'état dans le coin haut droit de chaque image */
+.mt-pastille {
+  all: initial !important;
+  position: absolute !important;
+  top: 6px !important;
+  right: 6px !important;
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  border: 2px solid #fff !important;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.6) !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
+  display: block !important;
+}
+.mt-pastille[data-statut="attente"] { background: #9ca3af !important; }
+.mt-pastille[data-statut="en-cours"],
+.mt-pastille[data-statut="traduction"] {
+  background: #3b82f6 !important;
+  animation: mt-clignote 1s ease-in-out infinite alternate !important;
+}
+.mt-pastille[data-statut="erreur"] {
+  background: #dc2626 !important;
+  width: 16px !important;
+  height: 16px !important;
+  pointer-events: auto !important; /* survol = message d'erreur, clic = réessayer */
+  cursor: pointer !important;
+}
+.mt-pastille[data-statut="fini"] { display: none !important; }
+@keyframes mt-clignote { from { opacity: 1; } to { opacity: 0.35; } }

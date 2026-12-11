@@ -1,7 +1,7 @@
 // Travailleur OCR : la même chaîne que RapidOCR 1.4.4 côté serveur (server/moteur.py), en JavaScript.
 // Chargé dans un Worker du bac à sable, après onnxruntime-web (ort), opencv.js (cv) et clipper.js.
 // Chaque étape reprend le code Python d'origine ; les noms Python sont rappelés en commentaire.
-/* global ort, cv, ClipperLib */
+/* global ort, cv, ClipperLib, Traitement */
 "use strict";
 
 const REGLAGES = {
@@ -43,7 +43,8 @@ async function opencvPret() {
   else if (!cv.Mat) await new Promise((ok) => { cv.onRuntimeInitialized = ok; });
 }
 
-async function demarrer({ detOctets, recOctets, listeCaracteres, wasm, mjs }) {
+async function demarrer({ detOctets, recOctets, listeCaracteres, wasm, mjs, mots }) {
+  Traitement.chargerMots(mots);
   ort.env.wasm.numThreads = 1; // un moteur = un fil ; plusieurs travailleurs en parallèle
   ort.env.wasm.wasmPaths = { mjs, wasm };
   const options = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
@@ -405,6 +406,11 @@ self.onmessage = async ({ data }) => {
     let res;
     if (type === "demarrer") res = await demarrer(data);
     else if (type === "lignes") res = await lignesBrutes(data);
+    else if (type === "finaliser") {
+      await opencvPret();
+      const img = { largeur: data.largeur, hauteur: data.hauteur, pixels: new Uint8Array(data.pixels) };
+      res = Traitement.finaliser(img, data.lignes);
+    }
     else throw new Error("Message inconnu : " + type);
     self.postMessage({ id, ok: true, res });
   } catch (e) {

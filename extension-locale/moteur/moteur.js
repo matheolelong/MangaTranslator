@@ -1,8 +1,10 @@
 // Côté extension (document hors écran, page de test) : pilote le bac à sable OCR.
-// MoteurOCR.lignes(bitmap) → lignes {x, y, w, h, text, score}, comme moteur.lignes_brutes du serveur.
+// MoteurOCR.analyser(image) → { width, height, blocks, slices }, comme /ocr du serveur ;
+// MoteurOCR.lignes(image) → lignes brutes {x, y, w, h, text, score}, comme moteur.lignes_brutes.
 /* exported MoteurOCR */
 var MoteurOCR = (() => {
-  const FICHIERS = ["lib/ort.wasm.min.js", "lib/opencv.js", "lib/clipper.js", "moteur/ocr-travail.js"];
+  const FICHIERS = ["lib/ort.wasm.min.js", "lib/opencv.js", "lib/clipper.js", "moteur/traitement.js",
+    "moteur/ocr-travail.js"];
   let cadre = null;
   let demarrage = null;
   let compteur = 0;
@@ -11,6 +13,11 @@ var MoteurOCR = (() => {
   const url = (chemin) => chrome.runtime.getURL(chemin);
   const texte = async (chemin) => (await fetch(url(chemin))).text();
   const octets = async (chemin) => (await fetch(url(chemin))).arrayBuffer();
+  // Liste de mots de wordninja (pour « DOYOU » → « DO YOU »), compressée dans l'extension
+  const motsDe = async (chemin) => {
+    const flux = (await fetch(url(chemin))).body.pipeThrough(new DecompressionStream("gzip"));
+    return new Response(flux).text();
+  };
 
   window.addEventListener("message", ({ data, source }) => {
     if (!cadre || source !== cadre.contentWindow || !data?.id) return;
@@ -46,19 +53,20 @@ var MoteurOCR = (() => {
     cadre = document.createElement("iframe");
     cadre.src = url("moteur/bac-a-sable.html");
     cadre.style.display = "none";
-    document.body.appendChild(cadre);
-    const [scripts, mjs, wasm, detOctets, recOctets, listeCaracteres] = await Promise.all([
+    (document.body || document.documentElement).appendChild(cadre);
+    const [scripts, mjs, wasm, detOctets, recOctets, listeCaracteres, mots] = await Promise.all([
       Promise.all(FICHIERS.map(texte)),
       texte("lib/ort-wasm-simd-threaded.mjs"),
       octets("lib/ort-wasm-simd-threaded.wasm"),
       octets("modeles/en_det.onnx"),
       octets("modeles/en_rec.onnx"),
       fetch(url("modeles/caracteres.json")).then((r) => r.json()),
+      motsDe("modeles/mots.txt.gz"),
       pret,
     ]);
     // « ; » entre les fichiers : chacun reste une instruction complète
     const code = scripts.flatMap((s) => [s, "\n;\n"]);
-    await appeler({ type: "demarrer", scripts: code, mjs, wasm, detOctets, recOctets, listeCaracteres,
+    await appeler({ type: "demarrer", scripts: code, mjs, wasm, detOctets, recOctets, listeCaracteres, mots,
       nombre: nombreMoteurs() });
   }
 
@@ -84,5 +92,12 @@ var MoteurOCR = (() => {
     return appeler({ type: "lignes", largeur: img.width, hauteur: img.height, pixels }, [pixels]);
   }
 
-  return { pret, lignes, nombreMoteurs };
+  async function analyser(source) {
+    await pret();
+    const img = pixelsDe(source);
+    const pixels = img.data.buffer;
+    return appeler({ type: "analyser", largeur: img.width, hauteur: img.height, pixels }, [pixels]);
+  }
+
+  return { pret, lignes, analyser, nombreMoteurs };
 })();

@@ -12,7 +12,8 @@
       const blob = await (await fetch(u)).blob();
       const bitmap = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
       const d = performance.now();
-      res.images[u] = { lignes: await MoteurOCR.lignes(bitmap), ms: 0 };
+      const analyse = new URLSearchParams(location.search).get("mode") === "analyser";
+      res.images[u] = analyse ? { ...(await MoteurOCR.analyser(bitmap)), ms: 0 } : { lignes: await MoteurOCR.lignes(bitmap), ms: 0 };
       res.images[u].ms = Math.round(performance.now() - d);
     }));
     res.total = Math.round(performance.now() - t);
