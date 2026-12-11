@@ -8,6 +8,8 @@
     await MoteurOCR.pret();
     res.demarrage = Math.round(performance.now() - t);
     res.fils = MoteurOCR.fils();
+    res.info = MoteurOCR.info();
+    console.log("moteur prêt en", res.demarrage, "ms :", JSON.stringify(res.info));
     // ?suite=1 : une image après l'autre (temps d'une page seule, sans file d'attente)
     if (new URLSearchParams(location.search).get("suite")) {
       const analyse = new URLSearchParams(location.search).get("mode") === "analyser";

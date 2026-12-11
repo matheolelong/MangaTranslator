@@ -6,6 +6,7 @@ var MT = (() => {
     cleDeepl: "",              // clé DeepL perso (obligatoire pour DeepL : pas de serveur ici)
     police: "Comic Sans MS",
     bullesSeules: false,       // true : ni traduire ni recouvrir les bruitages et les mots du décor
+    carteGraphique: false,     // true : modèles sur la carte graphique (WebGPU), sinon le processeur
     consentement: false,       // accord donné dans le popup avant d'activer un premier site
     sites: [],                 // domaines où l'extension est activée
   };

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MangaTranslator sans serveur",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Traduit en français le texte anglais des scans manga / manhwa / webtoon, par-dessus l'image. Lecture du texte sur l'ordinateur, sans serveur.",
   "permissions": ["storage", "unlimitedStorage", "alarms", "offscreen"],
   "host_permissions": ["<all_urls>"],

@@ -56,22 +56,35 @@ async function fetchDelai(url, options = {}, ms = 30000) {
 
 // ------------------------------------------------- moteur OCR (hors écran)
 // Les Workers OCR ne peuvent pas vivre dans un service worker : ils tournent dans un
-// document hors écran, créé à la première image et gardé ensuite.
+// document hors écran, créé dès qu'une page d'un site activé s'ouvre (préchauffage) ou à la
+// première image, puis gardé. Le réglage « carte graphique » passe dans son adresse (?gpu=1).
 
 let creation = null;
 
+async function documentExiste() {
+  const existants = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"] });
+  return existants.length > 0;
+}
+
 async function documentHorsEcran() {
-  const url = chrome.runtime.getURL("offscreen.html");
-  const existants = await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"], documentUrls: [url] });
-  if (existants.length) return;
-  if (!creation) {
-    creation = chrome.offscreen.createDocument({
-      url: "offscreen.html",
+  if (creation) return creation;
+  if (await documentExiste()) return;
+  creation = (async () => {
+    const { carteGraphique } = await MT.reglages();
+    await chrome.offscreen.createDocument({
+      url: carteGraphique ? "offscreen.html?gpu=1" : "offscreen.html",
       reasons: ["WORKERS"],
       justification: "Lire le texte des images (OCR) sur l'ordinateur, sans serveur",
-    }).finally(() => { creation = null; });
-  }
+    });
+  })().finally(() => { creation = null; });
   await creation;
+}
+
+// Case « carte graphique » changée (popup) : on ferme le moteur, il repart avec le nouveau
+// réglage à la demande suivante. Une image en cours de lecture est relancée (ocrImage réessaie).
+async function redemarrerMoteur() {
+  if (creation) await creation.catch(() => {});
+  if (await documentExiste()) await chrome.offscreen.closeDocument().catch(() => {});
 }
 
 async function moteur(message) {
@@ -193,6 +206,14 @@ chrome.runtime.onMessage.addListener((msg, _envoyeur, repondre) => {
       .then((traductions) => repondre({ ok: true, traductions }))
       .catch((e) => repondre({ ok: false, erreur: e.message || String(e) }));
     return true;
+  }
+  if (msg?.type === "redemarrer-moteur") {
+    redemarrerMoteur().then(() => repondre({ ok: true }));
+    return true;
+  }
+  if (msg?.type === "prechauffer") {
+    documentHorsEcran().catch(() => {}); // le moteur démarre à l'ouverture du document
+    return false;
   }
   if (msg?.type === "etat-moteur") {
     moteur({ type: "etat" })

@@ -33,9 +33,20 @@ même site : chacune poserait ses traductions par-dessus l'autre.
 Le calcul se fait sur le processeur du lecteur, en WebAssembly : environ **2 à 3 fois plus lent** que
 le serveur sur le même processeur. Mesuré sur un i3-7100 (2 cœurs) : ~1,2 s pour une page normale,
 ~9 s pour une page très chargée (49 lignes de texte). Un PC plus récent, avec plus de cœurs, va plus
-vite. Le moteur démarre à la première image (1 à 3 s), puis reste prêt.
+vite. Le moteur démarre dès qu'une page d'un site activé s'ouvre (1 à 3 s, pendant que la page
+charge ses images), puis reste prêt.
 
 Mémoire : environ 500 Mo pour le moteur, tant que Chrome est ouvert.
+
+**Carte graphique (case « Utiliser la carte graphique », essai)** : les modèles tournent alors sur la
+carte graphique avec WebGPU (`lib/ort.webgpu.min.js`, chargé seulement dans ce cas). S'il n'y a pas
+de carte utilisable, le processeur prend le relais et « Tester » en donne la raison. Cocher ou
+décocher la case redémarre le moteur. Les résultats peuvent différer très légèrement de ceux du
+serveur (calculs en virgule flottante faits autrement).
+
+Essayé sans succès : les modèles « allégés » (int8, dynamiques ou calibrés sur de vraies bulles).
+Le modèle de détection n'allait pas plus vite, et le modèle de lecture se trompait sur 60 à 75 %
+des lignes (espaces perdus, O lus Q, ponctuation perdue). Gardés en float32.
 
 ## Comment ça marche
 
@@ -85,6 +96,8 @@ comparaison avec le serveur (ci-dessous) avant de committer.
 - `test/ocr.html?mode=analyser&images=URL1,URL2` (page de l'extension :
   `chrome-extension://<id>/test/ocr.html?…`) : lit les images avec le moteur local et affiche le
   résultat brut en JSON, à comparer avec la réponse de `/ocr` du serveur. `&suite=1` : une image
-  après l'autre, pour mesurer le temps d'une page seule.
+  après l'autre, pour mesurer le temps d'une page seule. `&gpu=1` : avec la carte graphique.
+  Sans carte, Chromium peut simuler WebGPU sur le processeur (très lent, juste pour vérifier) :
+  `--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader`.
 
 Confidentialité : voir `CONFIDENTIALITE.md` (rien n'est envoyé, sauf le texte à DeepL si on le choisit).

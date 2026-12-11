@@ -7,7 +7,9 @@ var MoteurOCR = (() => {
   const FICHIERS = ["lib/opencv.js", "lib/clipper.js", "moteur/traitement.js", "moteur/ocr-travail.js"];
   let cadre = null;
   let inferences = [];      // travailleurs des modèles (plusieurs fils chacun)
-  let filsInference = 1;
+  let infoInference = { fils: 1, carteGraphique: false };
+  // Carte graphique demandée : ?gpu=1 dans l'adresse de la page (offscreen.html, test/ocr.html)
+  const CARTE_GRAPHIQUE = new URLSearchParams(location.search).get("gpu") === "1";
   let demarrage = null;
   let compteur = 0;
   const attente = new Map();
@@ -52,7 +54,7 @@ var MoteurOCR = (() => {
     t.pret = new Promise((ok, ko) => {
       const id = ++numeroInference;
       t.attente.set(id, { ok, ko });
-      t.worker.postMessage({ id, type: "demarrer", fils });
+      t.worker.postMessage({ id, type: "demarrer", fils, carteGraphique: CARTE_GRAPHIQUE });
     });
     return t;
   }
@@ -117,7 +119,7 @@ var MoteurOCR = (() => {
       ...inferences.map((t) => t.pret),
       appeler({ type: "demarrer", scripts: code, listeCaracteres, mots, nombre: nombreMoteurs() }),
     ]);
-    filsInference = res.fils;
+    infoInference = res;
   }
 
   function pret() {
@@ -149,5 +151,5 @@ var MoteurOCR = (() => {
     return appeler({ type: "analyser", largeur: img.width, hauteur: img.height, pixels }, [pixels]);
   }
 
-  return { pret, lignes, analyser, nombreMoteurs, fils: () => filsInference };
+  return { pret, lignes, analyser, nombreMoteurs, fils: () => infoInference.fils, info: () => infoInference };
 })();

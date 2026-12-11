@@ -31,6 +31,8 @@
   function demarrer() {
     actif = true;
     LOG("activé sur", domaineActuel());
+    // Préchauffage : le moteur OCR démarre pendant que la page charge ses images
+    chrome.runtime.sendMessage({ type: "prechauffer" }).catch(() => {});
     observateurTaille = new ResizeObserver((entrees) => {
       for (const e of entrees) placer(e.target);
     });

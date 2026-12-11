@@ -79,6 +79,7 @@ function initChamps() {
   }
   $("police").value = reglages.police;
   $("bulles-seules").checked = reglages.bullesSeules === true;
+  $("carte-graphique").checked = reglages.carteGraphique === true;
 
   $("moteur").addEventListener("change", () => {
     sauver("moteur", $("moteur").value);
@@ -87,6 +88,11 @@ function initChamps() {
   });
   $("police").addEventListener("change", () => sauver("police", $("police").value));
   $("bulles-seules").addEventListener("change", () => sauver("bullesSeules", $("bulles-seules").checked));
+  $("carte-graphique").addEventListener("change", async () => {
+    await sauver("carteGraphique", $("carte-graphique").checked);
+    await chrome.runtime.sendMessage({ type: "redemarrer-moteur" }).catch(() => {});
+    tester(); // on montre tout de suite ce que le moteur utilise avec le nouveau réglage
+  });
   $("cle-deepl").addEventListener("change", async () => {
     await sauver("cleDeepl", $("cle-deepl").value.trim());
     majBlocDeepl();
@@ -158,7 +164,9 @@ async function tester() {
     if (!rep?.ok) throw new Error(rep?.erreur || "pas de réponse");
     const s = (rep.res.ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
     const fils = rep.res.fils > 1 ? `${rep.res.fils} fils de calcul` : "1 fil de calcul";
-    lignes.push(`✔ Moteur OCR prêt sur cet ordinateur (${fils}, ${s} s)`);
+    const sur = rep.res.carteGraphique ? "carte graphique" : `processeur, ${fils}`;
+    lignes.push(`✔ Moteur OCR prêt sur cet ordinateur (${sur}, ${s} s)`);
+    if (rep.res.raison) lignes.push(`Carte graphique non utilisée : ${rep.res.raison}`);
   } catch (e) {
     ok = false;
     lignes.push("✘ Moteur OCR : " + e.message);
